@@ -80,6 +80,16 @@ export default async function JourneyPage({ searchParams }: PageProps) {
             unlisted lodge, guest farm, campsite or private address, request a
             route quote instead of relying on a guessed distance or price.
           </p>
+          <p className="mt-2 text-sm">
+            More than one drive?{" "}
+            <Link
+              href={`/trip?from=${from}&to=${to}`}
+              className="text-brand font-medium underline"
+            >
+              Plan the whole trip and pay once
+            </Link>
+            .
+          </p>
 
           <div className="mt-6">
             <JourneyPlanner

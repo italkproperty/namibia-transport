@@ -407,8 +407,11 @@ still unconfirmed, and a leaked credential is either rotated or it is live.
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the
 door on the public quote, the booking path, the builder and the assistant) is built and
-waits on the SQL and on an operator verifying the first places. Phase 3 is multi-leg trips
-a traveller builds themselves. `npm test` now passes end to end — it had been stopping at the fifth of
+live, waiting only on an operator verifying the first places. Phase 3 is built: `/trip`,
+where a traveller adds several drives, picks a vehicle for each, sees one server-computed
+total and lands on `/quote/<group>` to pay once (`lib/booking/trip.ts`,
+`tests/trip.test.ts`). Each drive is priced exactly as it would be booked alone. Phase 4
+is operating at volume: driver bases as data, a margin line on admin quotes, uptime alerts. `npm test` now passes end to end — it had been stopping at the fifth of
 forty-five suites for weeks, so keep it green: a red suite hides every suite after it.
 The public booking form requires a mobile number and an email (card checkout needs both);
 operator-written quotes still need only one channel.

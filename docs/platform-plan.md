@@ -75,13 +75,19 @@ places priced to the door on `/journey`, the booking path, the itinerary builder
 AI assistant. A place may carry its own minimum fare, for a guest farm minutes from an
 airport. Still to do, by an operator: run the SQL, then verify the first fifty.
 
-### Phase 3 — the traveller builds the trip themselves
+### Phase 3 — the traveller builds the trip themselves (built 29 November 2026)
 The concierge enquiry is the template: two or three legs, different days, one payment.
 - Multi-leg on the public `/journey` page: add a stop, add a day, one total, one checkout.
 - A trip the model cannot fully price becomes a structured request that lands in admin
   pre-filled, so the operator's work is one check and one tap.
 - Driver and vehicle details on the confirmation page and email once assigned, so an agent
   never has to ask for them.
+
+Built: `/trip`. Up to six drives, a vehicle per drive, every fare returned by the server,
+one total, one payment on the existing quote page. A trip is saved whole or not at all, a
+second press returns the same trip, and a drive to a place that is not priced yet sends
+the traveller to ask for a quote instead of a dead end. Not yet built from this phase: the
+structured request that lands in admin pre-filled, and driver details on the confirmation.
 
 ### Phase 4 — operate at volume
 - Driver bases as data, so a coast-based partner removes the run from Windhoek automatically.

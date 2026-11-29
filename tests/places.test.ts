@@ -8,7 +8,7 @@
  * exist, and a two-kilometre hop from a guest farm to the terminal sold for
  * less than the car costs to send.
  */
-import { modelJourney, parseJourneySlug } from "@/lib/network/journey";
+import { modelJourney, parseJourneySlug, withCuratedCeiling } from "@/lib/network/journey";
 import { findNode, PLACE_NODES, searchNodes } from "@/lib/network/nodes";
 import { resolvePlace } from "@/lib/network/place-resolution";
 import { findRoad } from "@/lib/network/roads";
@@ -99,6 +99,22 @@ check(
   "THE RULE: it is never sold below the floor the operator set",
   Number(farmToTerminal?.route.fixedPrice) >= 950,
   String(farmToTerminal?.route.fixedPrice),
+);
+check(
+  "THE RULE: a published fare to the same place cannot cap it below that floor",
+  Number(
+    withCuratedCeiling(farmToTerminal!, [
+      {
+        pricingUnit: "per_vehicle",
+        // A longer published drive to the same terminal, sold for less.
+        fixedPrice: "700.00",
+        originLat: findNode("windhoek")!.lat,
+        originLng: findNode("windhoek")!.lng,
+        destinationLat: findNode("hosea-kutako")!.lat,
+        destinationLng: findNode("hosea-kutako")!.lng,
+      },
+    ]).route.fixedPrice,
+  ) >= 950,
 );
 check(
   "the floor does not leak onto trips that do not touch the place",

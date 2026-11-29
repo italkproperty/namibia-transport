@@ -74,6 +74,10 @@ const DELIBERATELY_OPEN: Record<string, string> = {
     "re-reads payment status from the gateway and marks paid only when the amount matches the rows. A stranger calling it can only cause a check that would have happened anyway.",
   startCharterPaymentAction:
     "sends a traveller to the gateway for their own charter quote, keyed on its private token; the amount is read off the saved quote.",
+  priceTrip:
+    "prices drives between named places for the public trip builder. It returns the same fares the public quote page shows and reads nothing private.",
+  createTrip:
+    "the public trip builder. Every fare is derived server-side from the places and vehicles named; the client sends no price, and the bookings it writes are unpaid.",
   declareTransferAction:
     "the traveller saying they have paid. It cannot mark anything paid — only an operator behind the gate can — and the amount is read off the booking.",
 };

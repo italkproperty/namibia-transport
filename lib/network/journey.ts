@@ -262,6 +262,17 @@ export function withCuratedCeiling(
     ceiling = Math.min(ceiling, Number(route.fixedPrice));
   }
 
+  // A floor an operator set on a verified place is a decision, and the
+  // ceiling is only an inference. The first browser run of the trip builder
+  // caught the ceiling winning: a guest farm with a floor of N$1,100 for its
+  // hop to the terminal was quoted N$950, capped by the published airport
+  // fare. The cap may come down to the floor and no further.
+  ceiling = Math.max(
+    ceiling,
+    journey.road.origin.verified?.minimumFare ?? 0,
+    journey.road.destination.verified?.minimumFare ?? 0,
+  );
+
   const price = Number(journey.route.fixedPrice);
   if (!Number.isFinite(ceiling) || ceiling >= price) return journey;
 
