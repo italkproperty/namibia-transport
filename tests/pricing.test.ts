@@ -102,8 +102,19 @@ check(
   Number(airport.defaultDriverPayout) === Math.round(airportFare * 0.7),
   String(airport.defaultDriverPayout),
 );
-check("WDH -> Swakopmund, sedan: N$4,200", price(swakop, sedan) === 4200);
-check("WDH -> Swakopmund, SUV: N$5,880", price(swakop, suv) === 5880);
+// Read from the catalogue for the same reason as the airport fare above: a
+// repricing must not leave a literal red here.
+const swakopFare = Number(swakop.fixedPrice);
+check(
+  `WDH -> Swakopmund, sedan: the published N$${swakopFare}`,
+  price(swakop, sedan) === swakopFare,
+  String(price(swakop, sedan)),
+);
+check(
+  "WDH -> Swakopmund, SUV: 1.4x the sedan",
+  price(swakop, suv) === Math.round(swakopFare * 1.4),
+  String(price(swakop, suv)),
+);
 check(
   // Within float noise of a whole rand: the route fare is scaled by 1.4 for the SUV,
   // and computeFare's rounding is what the customer sees. The invariant is

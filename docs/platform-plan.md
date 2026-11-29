@@ -102,9 +102,9 @@ The concierge enquiry is the template: two or three legs, different days, one pa
 
 ## Still yours to decide
 
-1. **Airport → coast fares.** At 30% the model says Hosea Kutako → Swakopmund costs N$5,000
-   to sell and Walvis Bay N$5,400; they are published at N$4,200 and N$4,400. The test suite
-   prints both on every run until they are repriced or the assumption changes.
+1. ~~Airport → coast fares.~~ Repriced 29 November 2026 to the model: Windhoek →
+   Swakopmund N$4,400, Windhoek → Walvis Bay N$4,800, Hosea Kutako → Swakopmund N$5,000,
+   Hosea Kutako → Walvis Bay N$5,400.
 2. **Local trips far from Windhoek.** Walvis Bay airport → Swakopmund is now N$2,700, because
    a Windhoek car has to get there. The real answer is a coastal partner driver.
 3. **Contact rule.** The public form requires a mobile number and an email for card checkout.

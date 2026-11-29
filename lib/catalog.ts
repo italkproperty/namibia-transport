@@ -137,8 +137,10 @@ export const CATALOG_ROUTES: NewRoute[] = [
     originLabel: "Hosea Kutako International Airport (WDH)",
     destinationLabel: "Swakopmund",
     category: "airport",
-    fixedPrice: "4200.00",
-    defaultDriverPayout: "2940.00",
+    // Repriced 29 November 2026 to what the cost model says the trip takes
+    // to run with the coast returning a paying fare 30% of the time.
+    fixedPrice: "5000.00",
+    defaultDriverPayout: "3500.00",
     isActive: true,
     distanceKm: "400.00",
     durationMin: 270,
@@ -159,8 +161,10 @@ export const CATALOG_ROUTES: NewRoute[] = [
     originLabel: "Windhoek",
     destinationLabel: "Swakopmund",
     category: "intercity",
-    fixedPrice: "3900.00",
-    defaultDriverPayout: "2730.00",
+    // Repriced 29 November 2026 to what the cost model says the trip takes
+    // to run with the coast returning a paying fare 30% of the time.
+    fixedPrice: "4400.00",
+    defaultDriverPayout: "3080.00",
     isActive: true,
     distanceKm: "360.00",
     durationMin: 240,
@@ -183,8 +187,10 @@ export const CATALOG_ROUTES: NewRoute[] = [
     originLabel: "Hosea Kutako International Airport (WDH)",
     destinationLabel: "Walvis Bay",
     category: "airport",
-    fixedPrice: "4400.00",
-    defaultDriverPayout: "3080.00",
+    // Repriced 29 November 2026 to what the cost model says the trip takes
+    // to run with the coast returning a paying fare 30% of the time.
+    fixedPrice: "5400.00",
+    defaultDriverPayout: "3780.00",
     isActive: true,
     distanceKm: "430.00",
     durationMin: 285,
@@ -253,8 +259,10 @@ export const CATALOG_ROUTES: NewRoute[] = [
     originLabel: "Windhoek",
     destinationLabel: "Walvis Bay",
     category: "intercity",
-    fixedPrice: "4100.00",
-    defaultDriverPayout: "2870.00",
+    // Repriced 29 November 2026 to what the cost model says the trip takes
+    // to run with the coast returning a paying fare 30% of the time.
+    fixedPrice: "4800.00",
+    defaultDriverPayout: "3360.00",
     isActive: true,
     distanceKm: "395.00",
     durationMin: 260,

@@ -237,12 +237,7 @@ console.log("\nthe model against the seven published fares");
  * question, not a suppression: it prints on every run, and it comes out the
  * day the fare is raised or the assumption behind the gap is changed.
  */
-const AWAITING_OPERATOR: Record<string, string> = {
-  "hosea-kutako-to-swakopmund":
-    "Since 23 Nov 2026 the coast is assumed to return a paying fare 30% of the time, not 55%; the airport-to-coast fare has not been repriced to match.",
-  "hosea-kutako-to-walvis-bay":
-    "Same coastal assumption, same question.",
-};
+const AWAITING_OPERATOR: Record<string, string> = {};
 
 for (const [slug, origin, destination] of PUBLISHED) {
   const published = CATALOG_ROUTES.find((r) => r.slug === slug)!;
