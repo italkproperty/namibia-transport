@@ -45,6 +45,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...guidePages,
     ...destinationPages,
     ...legPages,
+    {
+      url: `${SITE.url}/de/namibia-rundreise-mit-fahrer`,
+      changeFrequency: "monthly",
+      priority: 0.9,
+    },
     { url: `${SITE.url}/drive`, changeFrequency: "weekly", priority: 0.8 },
     {
       url: `${SITE.url}/destinations`,
