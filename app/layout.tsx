@@ -4,6 +4,10 @@ import { Analytics } from "@vercel/analytics/next";
 
 import { CurrencyProvider } from "@/components/currency/currency-provider";
 import { GoogleTag } from "@/components/marketing/google-tag";
+import {
+  GoogleTagManager,
+  GoogleTagManagerNoScript,
+} from "@/components/marketing/google-tag-manager";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteSchema } from "@/components/marketing/site-schema";
 import { getRates } from "@/lib/currency-rates";
@@ -93,10 +97,12 @@ export default function RootLayout({
             here takes the DNS and TLS round trips off the point where it
             finally fires. */}
         <link rel="preconnect" href="https://www.googletagmanager.com" />
+        <GoogleTagManager />
       </head>
       <body
         className={`${archivo.variable} ${plexMono.variable} font-sans antialiased`}
       >
+        <GoogleTagManagerNoScript />
         {/* The <main id="main"> was already there; the link to it was not, so
             a keyboard user tabbed the whole header on every page. */}
         <a
