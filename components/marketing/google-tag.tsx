@@ -1,5 +1,7 @@
 import { adsId } from "@/lib/marketing/google-ads";
 
+const GA4_ID = "G-E6NCTCF04D";
+
 /**
  * The Google Ads tag, with consent denied by default and no banner.
  *
@@ -44,11 +46,11 @@ import { adsId } from "@/lib/marketing/google-ads";
  */
 export function GoogleTag() {
   const id = adsId();
-  if (!id) return null;
+  const tagId = id ?? GA4_ID;
 
   return (
     <>
-      <script async src={`https://www.googletagmanager.com/gtag/js?id=${id}`} />
+      <script async src={`https://www.googletagmanager.com/gtag/js?id=${tagId}`} />
       <script
         id="gtag-init"
         dangerouslySetInnerHTML={{
@@ -62,7 +64,8 @@ gtag('consent', 'default', {
   analytics_storage: 'denied'
 });
 gtag('js', new Date());
-gtag('config', '${id}');
+${id ? `gtag('config', '${id}');` : ""}
+gtag('config', '${GA4_ID}');
 `,
         }}
       />
