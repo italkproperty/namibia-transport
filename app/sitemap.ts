@@ -39,12 +39,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
+  const localizedTransferPages = [
+    "/fr/transferts-prives-namibie",
+    "/nl/privevervoer-namibie",
+    "/it/trasferimenti-privati-namibia",
+    "/ru/chastnye-transfery-namibia",
+  ].map((path) => ({
+    url: `${SITE.url}${path}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.9,
+  }));
+
   return [
     { url: SITE.url, changeFrequency: "daily", priority: 1 },
     ...routePages,
     ...guidePages,
     ...destinationPages,
     ...legPages,
+    ...localizedTransferPages,
     {
       url: `${SITE.url}/de/namibia-rundreise-mit-fahrer`,
       changeFrequency: "monthly",
