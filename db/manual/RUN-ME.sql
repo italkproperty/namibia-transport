@@ -473,6 +473,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "places_slug_key" ON "places" ("slug");
  *    WHERE table_schema = 'public' AND table_name = 'places';
  */
 
+BEGIN;
+
 /* ---------------------------------------------- 23 December 2026 (charter costing v2) -- */
 -- Current operator-confirmed fuel prices for future charter calculations.
 -- Existing quote versions remain untouched because each version stores its
@@ -515,3 +517,5 @@ ON CONFLICT ("slug") DO UPDATE SET
   "capacity" = EXCLUDED."capacity",
   "luggage_capacity" = EXCLUDED."luggage_capacity",
   "updated_at" = now();
+
+COMMIT;
