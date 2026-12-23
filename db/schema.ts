@@ -1137,3 +1137,43 @@ export const places = pgTable(
 );
 
 export type Place = typeof places.$inferSelect;
+
+/**
+ * Enquiries read from the bookings mailbox.
+ *
+ * The operator's working day began by copying an email out of a mail client
+ * and pasting it into the quote planner. This table is the mailbox as the
+ * site sees it: one row per message, read over IMAP without marking, moving
+ * or deleting anything, so the mail client keeps working exactly as before.
+ *
+ * A row is a copy for working from, not the record of the correspondence —
+ * that stays in the mailbox. Bodies are stored as plain text, trimmed, and
+ * are only ever rendered as text.
+ */
+export const inboxMessages = pgTable(
+  "inbox_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The Message-ID header, or a hash where a sender omits one. */
+    messageId: text("message_id").notNull(),
+    /** The server's UID in the inbox: how the next sync knows where to resume. */
+    uid: integer("uid").notNull(),
+    fromName: text("from_name"),
+    fromEmail: text("from_email").notNull(),
+    subject: text("subject").notNull().default(""),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    bodyText: text("body_text").notNull().default(""),
+    /** "enquiry", "reply" or "other": a first sort, made without a model. */
+    kind: text("kind").notNull().default("other"),
+    /** "new", "handled" or "ignored". Only an operator changes it. */
+    status: text("status").notNull().default("new"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("inbox_messages_message_id_key").on(t.messageId),
+    index("inbox_messages_received_idx").on(t.receivedAt.desc()),
+    index("inbox_messages_from_idx").on(t.fromEmail),
+  ],
+);
+
+export type InboxMessage = typeof inboxMessages.$inferSelect;

@@ -5,7 +5,12 @@ import { SparklesIcon, ClipboardCopyIcon, SendIcon, RouteIcon, TrashIcon } from 
 import { Button } from "@/components/ui/button";
 import { analyseCharterConversationAction, type CharterConversationIntake, type CharterConversationIntakeState } from "@/lib/admin/charter-ai-intake-actions";
 
-export function CharterAiConversationIntake() {
+export function CharterAiConversationIntake({
+  initialConversation = "",
+}: {
+  /** An email opened from the inbox, to read straight away. */
+  initialConversation?: string;
+}) {
   const [state, action, pending] = React.useActionState<CharterConversationIntakeState, FormData>(analyseCharterConversationAction, null);
   const [conversation, setConversation] = React.useState("");
   const [activeIntake, setActiveIntake] = React.useState<CharterConversationIntake | null>(null);
@@ -15,8 +20,33 @@ export function CharterAiConversationIntake() {
   const [copied, setCopied] = React.useState(false);
   const lastHandledState = React.useRef<CharterConversationIntakeState>(null);
   const storageKey = "namibia-transport:charter-ai-intake:v1";
+  /**
+   * Opened from the inbox with an email already in hand: read it at once.
+   * The operator came here to quote this message, and a button to press
+   * before anything happens is a step the inbox exists to remove.
+   */
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const autoRead = React.useRef(false);
+  React.useEffect(() => {
+    if (!initialConversation) return;
+    // The guard is checked inside the timer, not before it. Checked first, it
+    // was set on the first run of this effect and the timer then cancelled by
+    // the cleanup, so on a second run nothing was ever submitted.
+    const timer = window.setTimeout(() => {
+      if (autoRead.current) return;
+      autoRead.current = true;
+      formRef.current?.requestSubmit();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [initialConversation]);
+
 
   React.useEffect(() => {
+    // An email from the inbox replaces whatever was left from last time.
+    if (initialConversation) {
+      setConversation(initialConversation);
+      return;
+    }
     try {
       const raw = window.localStorage.getItem(storageKey);
       if (!raw) return;
@@ -27,6 +57,7 @@ export function CharterAiConversationIntake() {
     } catch {
       // Corrupt or unavailable browser storage must not prevent using intake.
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   React.useEffect(() => {
@@ -71,7 +102,7 @@ export function CharterAiConversationIntake() {
           <p className="mt-1 text-sm text-muted-foreground">Paste the customer&apos;s WhatsApp or email thread. AI extracts the trip brief, dates, route, passengers, preferences and unanswered questions for review before you build the charter quote.</p>
         </div>
       </div>
-      <form action={action} className="space-y-3" onSubmit={() => { setActiveIntake(null); setFeedbackHistory([]); }}>
+      <form ref={formRef} action={action} className="space-y-3" onSubmit={() => { setActiveIntake(null); setFeedbackHistory([]); }}>
         <input type="hidden" name="mode" value="analyse" />
         <textarea name="conversation" value={conversation} onChange={(event) => setConversation(event.target.value)} rows={8} maxLength={40000} placeholder="Paste the full customer conversation here…" required className="border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 aria-invalid:border-destructive w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]" />
         <div className="flex flex-wrap items-center justify-between gap-2">

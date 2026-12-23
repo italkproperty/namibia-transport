@@ -432,6 +432,17 @@ Fortuner 11.5, Quantum 14.0 L/100 km): engineering estimates, to be replaced fro
 receipts in Admin → Pricing. `resolvePlace` anchors a hotel named with its town ("Hilton
 Windhoek") to that town at medium confidence. `tests/charter-stops.test.ts`.
 
+**The inbox, 24 December 2026.** `/admin/inbox` shows the bookings mailbox. `lib/inbox/sync.ts`
+reads it over IMAP with `imapflow` and `mailparser` (added for this), opening the inbox
+read-only so nothing is ever marked, moved or deleted; a cron checks every five minutes
+and a button checks on demand. It signs in with the SMTP credentials already configured
+unless `IMAP_HOST`/`IMAP_USER`/`IMAP_PASSWORD` say otherwise. A first sort into enquiry,
+reply or other is made without a model (`lib/inbox/classify.ts`) and only decides what is
+shown first. "Quote a transfer" and "Plan a charter" open the quote tools with the email
+loaded and read automatically. Nothing replies on its own. Needs the inbox block at the
+bottom of `db/manual/RUN-ME.sql` and `CRON_SECRET` set in Vercel. The live IMAP path is
+untested from the build environment: the first sync in production is the test.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the

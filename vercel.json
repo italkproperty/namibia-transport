@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/reconcile-payments",
       "schedule": "15 0 * * *"
+    },
+    {
+      "path": "/api/cron/inbox-sync",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

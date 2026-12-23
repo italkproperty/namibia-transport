@@ -7,6 +7,8 @@ import { CharterQuotePlanner } from "@/components/admin/charter-quote-planner";
 import { CharterAiConversationIntake } from "@/components/admin/charter-ai-conversation-intake";
 import { listCharterVehicleClasses } from "@/lib/maps";
 import { getCharterCostSettings } from "@/lib/charter/settings";
+import { asConversation } from "@/lib/inbox/classify";
+import { getInboxMessage } from "@/lib/inbox/queries";
 import { getPricingConfig } from "@/lib/pricing/settings";
 
 export const metadata: Metadata = {
@@ -15,12 +17,20 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-/** Fail inside half a minute, not at the platform's five: a page that has
- *  not answered by then is stuck behind a dead connection, and the
- *  operator needs an error they can act on, not a 504 later. */
-export const maxDuration = 30;
+/** Two minutes, as on the transfer quote page and for the same reason: the
+ *  AI intake's server action runs under this budget, and reading a long
+ *  itinerary email can take the better part of a minute. Database work on
+ *  this page is bounded separately, so a dead connection still fails fast. */
+export const maxDuration = 120;
 
-export default async function CharterQuotePage() {
+export default async function CharterQuotePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // Opened from the inbox: the email to quote, if there is one.
+  const inboxId = (await searchParams).inbox;
+  const email = typeof inboxId === "string" ? await getInboxMessage(inboxId) : null;
   const [classes, settings, pricing] = await Promise.all([
     listCharterVehicleClasses(),
     getCharterCostSettings(),
@@ -58,7 +68,7 @@ export default async function CharterQuotePage() {
             Charter settings have not been saved yet. Open <Link className="underline font-medium" href="/admin/pricing">Admin → Pricing</Link> and save the charter vehicle profiles before pricing.
           </div>
         )}
-        <CharterAiConversationIntake />
+        <CharterAiConversationIntake initialConversation={email ? asConversation(email) : ""} />
         <CharterQuotePlanner vehicles={vehicles} defaultAccommodationRate={pricing.constants.overnightAllowance} />
       </div>
     </AdminShell>

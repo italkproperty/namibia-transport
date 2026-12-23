@@ -21,14 +21,37 @@ import { formatNad } from "@/lib/money";
 
 export function AIQuoteAssistant({
   vehicleClasses,
+  initialConversation = "",
 }: {
   vehicleClasses: { id: string; name: string }[];
+  /** An email opened from the inbox, to read straight away. */
+  initialConversation?: string;
 }) {
   const [state, action, pending] = React.useActionState<
     AIQuoteState,
     FormData
   >(analyseQuoteConversation, null);
-  const [conversation, setConversation] = React.useState("");
+  const [conversation, setConversation] = React.useState(initialConversation);
+  /**
+   * Opened from the inbox with an email already in hand: read it at once.
+   * The operator came here to quote this message, and a button to press
+   * before anything happens is a step the inbox exists to remove.
+   */
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const autoRead = React.useRef(false);
+  React.useEffect(() => {
+    if (!initialConversation) return;
+    // The guard is checked inside the timer, not before it. Checked first, it
+    // was set on the first run of this effect and the timer then cancelled by
+    // the cleanup, so on a second run nothing was ever submitted.
+    const timer = window.setTimeout(() => {
+      if (autoRead.current) return;
+      autoRead.current = true;
+      formRef.current?.requestSubmit();
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [initialConversation]);
+
   const [activeDraft, setActiveDraft] = React.useState<AIQuoteDraft | null>(null);
   const [chatInput, setChatInput] = React.useState("");
   const [chatHistory, setChatHistory] = React.useState<AIQuoteChatMessage[]>([]);
@@ -80,7 +103,7 @@ export function AIQuoteAssistant({
         </div>
       </div>
 
-      <form action={action} className="mt-4 grid gap-3">
+      <form ref={formRef} action={action} className="mt-4 grid gap-3">
         <input type="hidden" name="mode" value="initial" />
         <label htmlFor="ai-conversation" className="text-xs font-medium">
           Customer conversation

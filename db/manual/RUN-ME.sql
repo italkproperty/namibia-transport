@@ -549,3 +549,33 @@ ON CONFLICT ("slug") DO UPDATE SET
   "description" = EXCLUDED."description",
   "updated_at" = now();
 
+
+/* ---------------------------------------------------------------------------
+ * 24 December 2026 — the bookings mailbox, as the site sees it.
+ *
+ * One row per email read from the inbox, so an enquiry can be turned into a
+ * quote without copying and pasting it. Without this table /admin/inbox says
+ * so and nothing else changes.
+ * ------------------------------------------------------------------------- */
+
+CREATE TABLE IF NOT EXISTS "inbox_messages" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "message_id" text NOT NULL,
+  "uid" integer NOT NULL,
+  "from_name" text,
+  "from_email" text NOT NULL,
+  "subject" text NOT NULL DEFAULT '',
+  "received_at" timestamptz NOT NULL,
+  "body_text" text NOT NULL DEFAULT '',
+  "kind" text NOT NULL DEFAULT 'other',
+  "status" text NOT NULL DEFAULT 'new',
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "inbox_messages_kind_known" CHECK ("kind" IN ('enquiry', 'reply', 'other')),
+  CONSTRAINT "inbox_messages_status_known" CHECK ("status" IN ('new', 'handled', 'ignored'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "inbox_messages_message_id_key" ON "inbox_messages" ("message_id");
+CREATE INDEX IF NOT EXISTS "inbox_messages_received_idx" ON "inbox_messages" ("received_at" DESC);
+CREATE INDEX IF NOT EXISTS "inbox_messages_from_idx" ON "inbox_messages" ("from_email");
+

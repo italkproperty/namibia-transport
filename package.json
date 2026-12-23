@@ -40,7 +40,7 @@
     "test:currency": "tsx --conditions=react-server tests/currency.test.ts",
     "test:destinations": "tsx --conditions=react-server tests/destinations.test.ts",
     "test:paytoday": "tsx --conditions=react-server tests/paytoday.test.ts",
-    "test": "tsc --noEmit && npm run test:payments && npm run test:maps && npm run test:geometry && npm run test:polyline && npm run test:pins && npm run test:confirmation && npm run test:network && npm run test:place-resolution && npm run test:journey-search && npm run test:fleet && npm run test:plan && npm run test:itinerary && npm run test:gates && npm run test:cost-model && npm run test:quote-reference && npm run test:booking-edit && npm run test:server-actions && npm run test:admin-e2e && npm run test:pricing && npm run test:guides && npm run test:legs && npm run test:transfer && npm run test:itinerary-quote && npm run test:charter-costing && npm run test:charter-itinerary-costing && npm run test:charter-routing && npm run test:details && npm run test:validity && npm run test:currency && npm run test:destinations && npm run test:contact-channel && npm run test:support-claims && npm run test:channels && npm run test:payment-policy && npm run test:paytoday && npm run test:attribution && npm run test:conversion && npm run test:merchant-disclosure && npm run test:seo-structure && npm run test:deadline && npm run test:stalled-connection && npm run test:pool && npm run test:invoices && npm run test:operator-notify && npm run test:places && npm run test:trip && npm run test:charter-approval && npm run test:charter-stops",
+    "test": "tsc --noEmit && npm run test:payments && npm run test:maps && npm run test:geometry && npm run test:polyline && npm run test:pins && npm run test:confirmation && npm run test:network && npm run test:place-resolution && npm run test:journey-search && npm run test:fleet && npm run test:plan && npm run test:itinerary && npm run test:gates && npm run test:cost-model && npm run test:quote-reference && npm run test:booking-edit && npm run test:server-actions && npm run test:admin-e2e && npm run test:pricing && npm run test:guides && npm run test:legs && npm run test:transfer && npm run test:itinerary-quote && npm run test:charter-costing && npm run test:charter-itinerary-costing && npm run test:charter-routing && npm run test:details && npm run test:validity && npm run test:currency && npm run test:destinations && npm run test:contact-channel && npm run test:support-claims && npm run test:channels && npm run test:payment-policy && npm run test:paytoday && npm run test:attribution && npm run test:conversion && npm run test:merchant-disclosure && npm run test:seo-structure && npm run test:deadline && npm run test:stalled-connection && npm run test:pool && npm run test:invoices && npm run test:operator-notify && npm run test:places && npm run test:trip && npm run test:charter-approval && npm run test:charter-stops && npm run test:inbox",
     "test:payment-policy": "tsx --conditions=react-server tests/payment-policy.test.ts",
     "test:seo-structure": "tsx --conditions=react-server tests/seo-structure.test.ts",
     "test:merchant-disclosure": "tsx --conditions=react-server tests/merchant-disclosure.test.ts",
@@ -62,7 +62,8 @@
     "test:places": "tsx --conditions=react-server tests/places.test.ts",
     "test:trip": "tsx --conditions=react-server tests/trip.test.ts",
     "test:charter-approval": "tsx --conditions=react-server tests/charter-approval.test.ts",
-    "test:charter-stops": "tsx --conditions=react-server tests/charter-stops.test.ts"
+    "test:charter-stops": "tsx --conditions=react-server tests/charter-stops.test.ts",
+    "test:inbox": "tsx --conditions=react-server tests/inbox.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
@@ -79,7 +80,9 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.2",
+    "imapflow": "^2.15.1",
     "lucide-react": "^1.33.0",
+    "mailparser": "^3.15.9",
     "mapbox-gl": "^3.29.0",
     "next": "15.5.23",
     "nodemailer": "^9.0.6",
@@ -96,6 +99,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
+    "@types/mailparser": "^3.9.0",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19",

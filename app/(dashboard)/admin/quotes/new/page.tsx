@@ -11,6 +11,8 @@ import { listVehicleClasses } from "@/lib/maps";
 import { getPricingConfig, profileFor } from "@/lib/pricing/settings";
 import { REGION_LABELS, PLACE_NODES } from "@/lib/network/nodes";
 import { isBankTransferConfigured } from "@/lib/payments/bank";
+import { asConversation } from "@/lib/inbox/classify";
+import { getInboxMessage } from "@/lib/inbox/queries";
 import { ensureVerifiedPlaces } from "@/lib/places/queries";
 
 export const metadata: Metadata = {
@@ -29,7 +31,14 @@ export const dynamic = "force-dynamic";
  */
 export const maxDuration = 120;
 
-export default async function NewQuotePage() {
+export default async function NewQuotePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // Opened from the inbox: the email to quote, if there is one.
+  const inboxId = (await searchParams).inbox;
+  const email = typeof inboxId === "string" ? await getInboxMessage(inboxId) : null;
   const [vehicleClasses, bankReady, pending, pricing] = await Promise.all([
     listVehicleClasses(),
     Promise.resolve(isBankTransferConfigured()),
@@ -133,6 +142,7 @@ export default async function NewQuotePage() {
         )}
 
         <AIQuoteAssistant
+          initialConversation={email ? asConversation(email) : ""}
           vehicleClasses={vehicleClasses.map((vc) => ({ id: vc.id, name: vc.name }))}
         />
 

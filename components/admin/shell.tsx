@@ -8,6 +8,7 @@ import { adminSignOut } from "@/lib/admin/actions";
 import { getAdminGateState } from "@/lib/admin/auth";
 
 const TABS = [
+  { href: "/admin/inbox", label: "Inbox" },
   { href: "/admin/bookings", label: "Bookings" },
   { href: "/admin/drivers", label: "Drivers" },
   { href: "/admin/calendar", label: "Calendar" },
