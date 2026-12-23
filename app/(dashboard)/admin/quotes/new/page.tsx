@@ -11,6 +11,7 @@ import { listVehicleClasses } from "@/lib/maps";
 import { getPricingConfig, profileFor } from "@/lib/pricing/settings";
 import { REGION_LABELS, PLACE_NODES } from "@/lib/network/nodes";
 import { isBankTransferConfigured } from "@/lib/payments/bank";
+import { listAccountOptions } from "@/lib/accounts/queries";
 import { asConversation } from "@/lib/inbox/classify";
 import { getInboxMessage } from "@/lib/inbox/queries";
 import { ensureVerifiedPlaces } from "@/lib/places/queries";
@@ -39,6 +40,8 @@ export default async function NewQuotePage({
   // Opened from the inbox: the email to quote, if there is one.
   const inboxId = (await searchParams).inbox;
   const email = typeof inboxId === "string" ? await getInboxMessage(inboxId) : null;
+  // On its own, before the wave below, so that wave stays inside the pool's six sockets.
+  const accounts = await listAccountOptions();
   const [vehicleClasses, bankReady, pending, pricing] = await Promise.all([
     listVehicleClasses(),
     Promise.resolve(isBankTransferConfigured()),
@@ -146,7 +149,7 @@ export default async function NewQuotePage({
           vehicleClasses={vehicleClasses.map((vc) => ({ id: vc.id, name: vc.name }))}
         />
 
-        <ItineraryBuilder places={builderPlaces} />
+        <ItineraryBuilder places={builderPlaces} accounts={accounts} />
 
         {/* The builder handles a single leg as a two-stop trip, so this is for
             the other case: a fare already settled on a call, where the model's

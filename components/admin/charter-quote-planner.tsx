@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountPicker, type PickableAccount } from "@/components/admin/account-picker";
 import * as React from "react";
 import { PlusIcon, TrashIcon, SearchIcon, RouteIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,10 +95,13 @@ function DestinationField({
 export function CharterQuotePlanner({
   vehicles,
   defaultAccommodationRate,
+  accounts = [],
 }: {
   vehicles: VehicleOption[];
   /** What a driver's bed costs a night, from Admin → Pricing. */
   defaultAccommodationRate: number;
+  /** Saved businesses, to fill the customer in from. */
+  accounts?: PickableAccount[];
 }) {
   const [stops, setStops] = React.useState<(ResolvedDestination | null)[]>([null, null]);
   const [stopQueries, setStopQueries] = React.useState<string[]>(["", ""]);
@@ -342,6 +346,14 @@ export function CharterQuotePlanner({
               <h3 className="text-sm font-semibold">Save as a private draft</h3>
               <p className="mt-1 text-xs text-muted-foreground">Saves the signed server-calculated route and price snapshot. Recalculate if you change the itinerary or costs. Enter at least one customer contact method.</p>
             </div>
+            <AccountPicker
+              accounts={accounts}
+              onPick={(account) => {
+                setCustomerName(account.name);
+                if (account.email) setCustomerEmail(account.email);
+                if (account.whatsapp) setCustomerWhatsapp(account.whatsapp);
+              }}
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1"><label htmlFor="draft-customer-name" className="text-sm font-medium">Customer name / organisation</label><Input id="draft-customer-name" name="customerName" value={customerName} onChange={(event) => setCustomerName(event.target.value)} required minLength={2} maxLength={160} placeholder="Customer name" /></div>
               <div className="space-y-1"><label htmlFor="draft-customer-email" className="text-sm font-medium">Email</label><Input id="draft-customer-email" name="customerEmail" type="email" value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} maxLength={254} placeholder="name@example.com" /></div>

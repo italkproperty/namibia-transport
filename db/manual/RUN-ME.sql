@@ -612,3 +612,31 @@ CREATE INDEX IF NOT EXISTS "demand_records_received_idx" ON "demand_records" ("r
 -- traveller for themselves. Rows read before this are read once more.
 ALTER TABLE "demand_records" ADD COLUMN IF NOT EXISTS "sender_type" text;
 ALTER TABLE "demand_records" ADD COLUMN IF NOT EXISTS "organisation" text;
+
+
+/* ---------------------------------------------------------------------------
+ * 24 December 2026 — business accounts.
+ *
+ * Tour operators, agencies and companies, saved once and recognised by their
+ * email. Without this table /admin/accounts says so and nothing else changes.
+ * ------------------------------------------------------------------------- */
+
+CREATE TABLE IF NOT EXISTS "business_accounts" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "name" text NOT NULL,
+  "kind" text NOT NULL DEFAULT 'other',
+  "contact_name" text,
+  "email" text,
+  "email_domain" text,
+  "whatsapp" text,
+  "discount_percent" numeric(5,2),
+  "terms" text,
+  "notes" text,
+  "is_active" boolean NOT NULL DEFAULT true,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "business_accounts_discount_range" CHECK ("discount_percent" IS NULL OR ("discount_percent" > 0 AND "discount_percent" <= 50))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "business_accounts_name_key" ON "business_accounts" (lower("name"));
+

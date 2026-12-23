@@ -20,6 +20,7 @@ const TABS = [
   { href: "/admin/bookings", label: "Bookings" },
   { href: "/admin/calendar", label: "Calendar" },
   { href: "/admin/drivers", label: "Drivers" },
+  { href: "/admin/accounts", label: "Accounts", secondary: true },
   { href: "/admin/demand", label: "Demand", secondary: true },
   { href: "/admin/places", label: "Places", secondary: true },
   { href: "/admin/pricing", label: "Pricing", secondary: true },

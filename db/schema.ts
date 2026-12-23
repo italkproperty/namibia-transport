@@ -1221,3 +1221,36 @@ export const demandRecords = pgTable(
   ],
 );
 
+/**
+ * A business that sends us travellers: a tour operator, an agency, a company.
+ *
+ * Its details were retyped on every quote, and nothing joined its enquiries,
+ * quotes and payments together. An account is recognised by its contact
+ * address or by its own email domain (never a shared one such as gmail.com),
+ * so nothing has to be linked by hand and no existing table changes.
+ *
+ * The agreed discount is a record of what was agreed, shown where a quote is
+ * written. It is not applied by the system: a price is still set by the
+ * operator or computed by the model, and the customer never sends one.
+ */
+export const businessAccounts = pgTable(
+  "business_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    kind: text("kind").notNull().default("other"),
+    contactName: text("contact_name"),
+    email: text("email"),
+    emailDomain: text("email_domain"),
+    whatsapp: text("whatsapp"),
+    discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }),
+    terms: text("terms"),
+    notes: text("notes"),
+    isActive: boolean("is_active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("business_accounts_name_key").on(sql`lower(${t.name})`)],
+);
+
+export type BusinessAccount = typeof businessAccounts.$inferSelect;
+

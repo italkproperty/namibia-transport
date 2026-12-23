@@ -7,6 +7,7 @@ import { CharterQuotePlanner } from "@/components/admin/charter-quote-planner";
 import { CharterAiConversationIntake } from "@/components/admin/charter-ai-conversation-intake";
 import { listCharterVehicleClasses } from "@/lib/maps";
 import { getCharterCostSettings } from "@/lib/charter/settings";
+import { listAccountOptions } from "@/lib/accounts/queries";
 import { asConversation } from "@/lib/inbox/classify";
 import { getInboxMessage } from "@/lib/inbox/queries";
 import { getPricingConfig } from "@/lib/pricing/settings";
@@ -31,6 +32,8 @@ export default async function CharterQuotePage({
   // Opened from the inbox: the email to quote, if there is one.
   const inboxId = (await searchParams).inbox;
   const email = typeof inboxId === "string" ? await getInboxMessage(inboxId) : null;
+  // On its own, before the wave below, so that wave stays inside the pool's six sockets.
+  const accounts = await listAccountOptions();
   const [classes, settings, pricing] = await Promise.all([
     listCharterVehicleClasses(),
     getCharterCostSettings(),
@@ -69,7 +72,7 @@ export default async function CharterQuotePage({
           </div>
         )}
         <CharterAiConversationIntake initialConversation={email ? asConversation(email) : ""} />
-        <CharterQuotePlanner vehicles={vehicles} defaultAccommodationRate={pricing.constants.overnightAllowance} />
+        <CharterQuotePlanner accounts={accounts} vehicles={vehicles} defaultAccommodationRate={pricing.constants.overnightAllowance} />
       </div>
     </AdminShell>
   );

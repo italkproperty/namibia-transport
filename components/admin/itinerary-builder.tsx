@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountPicker, type PickableAccount } from "@/components/admin/account-picker";
 import * as React from "react";
 import {
   ArrowDownIcon,
@@ -45,7 +46,14 @@ type Stop = { key: number; slug: string | null; label: string; nights: number };
  * so a stop is routed through the nearest town and displayed under whatever
  * the traveller actually booked.
  */
-export function ItineraryBuilder({ places }: { places: PlaceOption[] }) {
+export function ItineraryBuilder({
+  places,
+  accounts = [],
+}: {
+  places: PlaceOption[];
+  /** Saved businesses, to fill the customer in from. */
+  accounts?: PickableAccount[];
+}) {
   const [vehicleClassId, setVehicleClassId] = React.useState("");
   const [fullName, setFullName] = React.useState("");
   const [whatsapp, setWhatsapp] = React.useState("");
@@ -771,6 +779,15 @@ export function ItineraryBuilder({ places }: { places: PlaceOption[] }) {
         />
 
         <h2 className="text-sm font-semibold">Who it is for</h2>
+        <AccountPicker
+          accounts={accounts}
+          onPick={(account) => {
+            // The traveller's own name is kept if one is already typed.
+            if (!fullName.trim()) setFullName(account.contactName ?? account.name);
+            if (account.whatsapp) setWhatsapp(account.whatsapp);
+            if (account.email) setEmail(account.email);
+          }}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" name="fullName" required value={fullName} onChange={setFullName} />
           <Field

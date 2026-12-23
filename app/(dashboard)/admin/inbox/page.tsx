@@ -6,6 +6,8 @@ import { AdminShell } from "@/components/admin/shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
+import { accountMatches } from "@/lib/accounts/match";
+import { listAccountOptions, type AccountOption } from "@/lib/accounts/queries";
 import { listInbox, type InboxRow } from "@/lib/inbox/queries";
 import { mailboxConfig } from "@/lib/inbox/sync";
 
@@ -36,6 +38,7 @@ export default async function InboxPage({
 }) {
   const show = (await searchParams).show === "all" ? "all" : "open";
   const inbox = await listInbox();
+  const accounts = await listAccountOptions();
   const configured = mailboxConfig() !== null;
 
   const rows = inbox.ok ? inbox.rows : [];
@@ -114,7 +117,7 @@ export default async function InboxPage({
 
         <ol className="grid gap-3">
           {visible.map((row) => (
-            <InboxItem key={row.id} row={row} />
+            <InboxItem key={row.id} row={row} account={accounts.find((item) => accountMatches(item, row.fromEmail)) ?? null} />
           ))}
         </ol>
       </div>
@@ -122,7 +125,7 @@ export default async function InboxPage({
   );
 }
 
-function InboxItem({ row }: { row: InboxRow }) {
+function InboxItem({ row, account }: { row: InboxRow; account: AccountOption | null }) {
   const preview = row.bodyText.replace(/\s+/g, " ").slice(0, 320);
   return (
     <li className={`bg-card rounded-xl border p-4 ${row.status === "new" ? "" : "opacity-70"}`}>
@@ -141,6 +144,12 @@ function InboxItem({ row }: { row: InboxRow }) {
           {row.kind === "enquiry" ? "New enquiry" : row.kind === "reply" ? "Reply" : "Other"}
         </Badge>
         {row.status !== "new" && <Badge variant="outline">{row.status}</Badge>}
+        {account && (
+          <Badge variant="outline">
+            Account: {account.name}
+            {account.discountPercent ? ` · ${Number(account.discountPercent)}% agreed` : ""}
+          </Badge>
+        )}
       </div>
       <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
         {preview}

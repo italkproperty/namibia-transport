@@ -474,6 +474,19 @@ once more. The operator confirmed on 24 December that the live bulk measurement 
 a list of drives, saved the ticked rows, and found the price to one of those lodges
 sensible. Rows that were flagged or had no road are still unverified.
 
+**Business accounts, 24 December 2026.** `/admin/accounts` saves a tour operator, agency or
+company once (`business_accounts`). An account is recognised by its contact address or its
+own email domain (`lib/accounts/match.ts`); a shared domain such as gmail.com can never be
+claimed, so one agency on Gmail does not collect every Gmail traveller. Nothing is linked
+by hand and no existing table changed: activity (emails, unpaid trip quotes, paid money
+from the `payments` table, charter quotes) is whatever carries that email
+(`lib/accounts/queries.ts`). The itinerary builder and the charter planner have a picker
+that fills the customer in, and the inbox flags a known sender. **The agreed discount is a
+record shown when quoting, not applied**: the operator still sets the price. Needs the
+business accounts block at the bottom of `db/manual/RUN-ME.sql`. The picker in the charter
+planner sits behind a calculated route and was not exercised in a browser here.
+`tests/accounts.test.ts`.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the
