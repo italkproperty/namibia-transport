@@ -101,7 +101,7 @@ export default async function HomePage({ searchParams }: PageProps) {
             className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-full w-[min(56%,30rem)] opacity-55 sm:block lg:right-6"
           />
 
-          <div className="mx-auto max-w-5xl px-4 pt-12 pb-28 sm:px-6 sm:pt-20 sm:pb-32">
+          <div className="mx-auto max-w-5xl px-4 pt-8 pb-28 sm:px-6 sm:pt-20 sm:pb-32">
             <p className="text-background/55 font-mono text-[0.7rem] tracking-[0.16em] uppercase">
               Airport transfers · Intercity · Corporate
             </p>
@@ -125,7 +125,7 @@ export default async function HomePage({ searchParams }: PageProps) {
               </Button>
               <Link
                 href="/#quote"
-                className="focus-ring inline-flex h-12 items-center rounded-md border border-white/25 px-5 text-sm font-medium text-background hover:bg-white/10"
+                className="focus-ring hidden h-12 items-center rounded-md border border-white/25 px-5 text-sm font-medium text-background hover:bg-white/10 sm:inline-flex"
               >
                 View popular route prices
               </Link>
@@ -137,7 +137,7 @@ export default async function HomePage({ searchParams }: PageProps) {
             {/* The one claim a competitor cannot copy, in the one form that
                 cannot be exaggerated: counted off the model, linked to the
                 page that shows the working. */}
-            <div className="mt-10 max-w-2xl border-t border-white/15 pt-6">
+            <div className="mt-7 max-w-2xl border-t border-white/15 pt-5 sm:mt-10 sm:pt-6">
               <dl className="grid grid-cols-3 gap-4 sm:gap-8">
                 {PROOF.map((item) => (
                   <div key={item.label}>

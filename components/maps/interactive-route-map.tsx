@@ -95,7 +95,10 @@ export function InteractiveRouteMap({
           observer.disconnect();
         }
       },
-      { rootMargin: "200px" }
+      // 600px, not 200: at 200 the library began loading when the map was
+      // already arriving, so the picture visibly swapped under the reader.
+      // Still deferred: nobody who stops at the price pays for it.
+      { rootMargin: "600px" }
     );
 
     observer.observe(node);
