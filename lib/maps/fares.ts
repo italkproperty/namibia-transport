@@ -257,3 +257,31 @@ export async function listRoutes(
 }
 
 export const listVehicleClasses = cache(listVehicleClassesUncached);
+
+/**
+ * Admin-only charter vehicle choices. The 14-seat Quantum is deliberately
+ * inactive in the public catalogue: it can be selected for a bespoke charter
+ * without silently appearing in standard public transfer booking flows.
+ */
+export async function listCharterVehicleClasses(): Promise<VehicleClassView[]> {
+  const activeClasses = await listVehicleClasses();
+  if (!isDatabaseConfigured()) return activeClasses;
+  try {
+    const [quantum] = await withDeadline("charter Quantum class", READ_DEADLINE_MS, () =>
+      getDb().select().from(vehicleClasses).where(eq(vehicleClasses.slug, "quantum-14")).limit(1),
+    );
+    if (!quantum) return activeClasses;
+    const quantumView: VehicleClassView = {
+      id: quantum.id,
+      slug: quantum.slug,
+      name: quantum.name,
+      description: quantum.description,
+      capacity: quantum.capacity,
+      luggageCapacity: quantum.luggageCapacity,
+      priceMultiplier: quantum.priceMultiplier,
+    };
+    return [...activeClasses.filter((item) => item.slug !== quantum.slug), quantumView];
+  } catch {
+    return activeClasses;
+  }
+}
