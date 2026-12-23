@@ -90,3 +90,77 @@ export function benchmarkRunningCost(
     belowPublic: charterPerKm + 0.005 < publicTarPerKm,
   };
 }
+
+/**
+ * Operator-provided reference hire costs. These are cost inputs, not public
+ * customer fares. Quantum supplier prices are the zero-excess tariff supplied
+ * by the operator; re-confirm the supplier quote after its stated validity.
+ */
+export type CharterVehicleHireProfile = {
+  rate1To7Days: number;
+  rate8PlusDays: number;
+  currency: "NAD";
+  supplierPackage: boolean;
+  includesVat: boolean;
+  unlimitedMileage: boolean;
+  excess: number;
+  rateValidFrom?: string;
+  rateValidTo?: string;
+};
+
+export const CHARTER_VEHICLE_HIRE_PROFILES: Record<string, CharterVehicleHireProfile> = {
+  "private-sedan": {
+    rate1To7Days: 950,
+    rate8PlusDays: 950,
+    currency: "NAD",
+    supplierPackage: false,
+    includesVat: false,
+    unlimitedMileage: false,
+    excess: 0,
+  },
+  "suv-4x4": {
+    rate1To7Days: 1700,
+    rate8PlusDays: 1700,
+    currency: "NAD",
+    supplierPackage: false,
+    includesVat: false,
+    unlimitedMileage: false,
+    excess: 0,
+  },
+  "quantum-14": {
+    rate1To7Days: 3206.5,
+    rate8PlusDays: 3091,
+    currency: "NAD",
+    supplierPackage: true,
+    includesVat: true,
+    unlimitedMileage: true,
+    excess: 0,
+    rateValidFrom: "2026-12-23",
+    rateValidTo: "2026-12-31",
+  },
+};
+
+export const PROVISIONAL_DRIVER_PAYOUT_PER_KM = 1.5;
+
+/** Returns the class-specific daily hire rate for the requested duration. */
+export function charterVehicleHireRate(
+  vehicle: { slug: string; name: string },
+  hireDays: number,
+): { dailyRate: number; total: number; profile: CharterVehicleHireProfile } | null {
+  if (!Number.isFinite(hireDays) || hireDays <= 0 || hireDays > 365) {
+    throw new Error("Vehicle hire days must be between 1 and 365.");
+  }
+  const key = CHARTER_VEHICLE_HIRE_PROFILES[vehicle.slug]
+    ? vehicle.slug
+    : /quantum/i.test(vehicle.name)
+      ? "quantum-14"
+      : /suv|4x4|fortuner/i.test(vehicle.name)
+        ? "suv-4x4"
+        : /polo|sedan|private car/i.test(vehicle.name)
+          ? "private-sedan"
+          : null;
+  if (!key) return null;
+  const profile = CHARTER_VEHICLE_HIRE_PROFILES[key];
+  const dailyRate = hireDays >= 8 ? profile.rate8PlusDays : profile.rate1To7Days;
+  return { dailyRate, total: round2(dailyRate * hireDays), profile };
+}
