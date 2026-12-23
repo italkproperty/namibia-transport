@@ -31,7 +31,8 @@ export async function searchCharterDestinationAction(query: string): Promise<Cha
 export type CharterDraftRequest = {
   stops: ResolvedDestination[];
   vehicleClassId: string;
-  positioningKm: number;
+  pickupPositioningKm: number;
+  postTripPositioningKm: number;
   localKm: number;
   vehicleHireDays: number;
   driverDays: number;
@@ -128,10 +129,11 @@ async function calculateRequest(request: CharterDraftRequest) {
   }
   const effectiveNonFuelRunningCostPerKm = hire.profile.supplierPackage ? 0 : profile.nonFuelRunningCostPerKm;
   const route = await routeCharterItinerary(request.stops);
-  const totalDrivenKm = route.totalDistanceKm + request.positioningKm + request.localKm;
+  const positioningKm = request.pickupPositioningKm + request.postTripPositioningKm;
+  const totalDrivenKm = route.totalDistanceKm + positioningKm + request.localKm;
   const result = priceCharterItinerary({
     route,
-    positioningKm: request.positioningKm,
+    positioningKm,
     localKm: request.localKm,
     fuel: { fuelType: profile.fuelType, litresPer100Km: profile.litresPer100Km, pricePerLitre: profile.fuelPricePerLitre },
     nonFuelRunningCostPerKm: effectiveNonFuelRunningCostPerKm,
@@ -216,7 +218,8 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
     const request: CharterDraftRequest = {
       stops,
       vehicleClassId: String(form.get("vehicleClassId") ?? ""),
-      positioningKm: readNumber(form, "positioningKm", "Empty positioning kilometres", 100000),
+      pickupPositioningKm: readNumber(form, "pickupPositioningKm", "Empty kilometres to customer pickup", 100000),
+      postTripPositioningKm: readNumber(form, "postTripPositioningKm", "Empty kilometres after customer drop-off", 100000),
       localKm: readNumber(form, "localKm", "Local excursion kilometres", 100000),
       vehicleHireDays: readNumber(form, "vehicleHireDays", "Vehicle hire days", 365),
       driverDays: readNumber(form, "driverDays", "Driver days", 365),
