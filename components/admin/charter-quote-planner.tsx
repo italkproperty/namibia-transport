@@ -13,7 +13,7 @@ import {
   type SaveCharterDraftState,
 } from "@/lib/admin/charter-quote-actions";
 import type { ResolvedDestination, DestinationCandidate } from "@/lib/maps/charter-routing";
-import { PROVISIONAL_DRIVER_PAYOUT_PER_KM } from "@/lib/charter/defaults";
+import { DRIVER_PAYOUT_PER_KM } from "@/lib/charter/defaults";
 
 type VehicleOption = { id: string; name: string; hasProfile: boolean };
 
@@ -205,7 +205,7 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             <div className="space-y-1"><label htmlFor="vehicleHireDailyRate" className="text-xs font-medium">Vehicle hire per day (N$)</label><Input id="vehicleHireDailyRate" name="vehicleHireDailyRate" type="number" min="0" step="0.5" placeholder="Reference rate for the class" /><p className="text-xs text-muted-foreground">Leave blank for the reference rate: Polo 950, SUV 1,700, Quantum 3,206.50. Type the figure you were actually quoted to use that.</p></div>
             <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver days</label><Input id="driverDays" name="driverDays" type="number" min="1" max="365" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
             <div className="space-y-1"><label htmlFor="driverDailyRate" className="text-xs font-medium">Driver pay per day (N$)</label><Input id="driverDailyRate" name="driverDailyRate" type="number" min="0" step="10" defaultValue="0" /><p className="text-xs text-muted-foreground">Drivers are paid per kilometre, so this stays at 0. Use it only for a trip where you have agreed a day rate as well.</p></div>
-            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={PROVISIONAL_DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Provisional planning rate. Applied to passenger, pickup and repositioning kilometres.</p></div>
+            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Your standard rate. Paid on every kilometre driven: the trip, the run to fetch the customer and the run home.</p></div>
             <div className="space-y-1"><label htmlFor="accommodationNights" className="text-xs font-medium">Driver accommodation nights</label><Input id="accommodationNights" name="accommodationNights" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="accommodationRate" className="text-xs font-medium">Accommodation per night (N$)</label><Input id="accommodationRate" name="accommodationRate" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="parkFees" className="text-xs font-medium">Park / permit fees (N$ total)</label><Input id="parkFees" name="parkFees" type="number" min="0" step="1" defaultValue="0" /></div>

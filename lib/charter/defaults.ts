@@ -147,7 +147,12 @@ export const CHARTER_VEHICLE_HIRE_PROFILES: Record<string, CharterVehicleHirePro
   },
 };
 
-export const PROVISIONAL_DRIVER_PAYOUT_PER_KM = 1.5;
+/**
+ * What a driver is paid per kilometre driven. Started as a provisional figure
+ * and was confirmed by the operator on 23 December 2026 as the standard rate.
+ * Drivers are paid per kilometre only; a quote may still override it.
+ */
+export const DRIVER_PAYOUT_PER_KM = 1.5;
 
 /** Returns the class-specific daily hire rate for the requested duration. */
 export function charterVehicleHireRate(
