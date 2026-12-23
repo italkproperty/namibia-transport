@@ -20,6 +20,9 @@ import {
   listVehicleClasses,
   withRouteGeometries,
 } from "@/lib/maps";
+import { Fare } from "@/components/currency/fare";
+import { shortPlace } from "@/lib/format";
+import { pricingUnitLabel, unitFare } from "@/lib/pricing";
 import { SITE } from "@/lib/site";
 import { PLACE_NODES } from "@/lib/network/nodes";
 import { ROAD_EDGES } from "@/lib/network/roads";
@@ -77,6 +80,17 @@ export default async function HomePage({ searchParams }: PageProps) {
 
   const canQuote = routes.length > 0 && vehicleClasses.length > 0;
 
+  // The first thing a traveller asks is what it costs, and on a phone the
+  // panel that answers sat more than a screen down. So the hero states the
+  // price of the trip most people came for. Computed from the same route and
+  // classes the panel uses, in the cheapest class, so it is the panel's own
+  // opening figure and cannot drift from it; absent when there is no route.
+  const leadRoute = routes.find((r) => r.slug === "hosea-kutako-to-windhoek") ?? routes[0];
+  const leadFare =
+    canQuote && leadRoute
+      ? Math.min(...vehicleClasses.map((vc) => unitFare(leadRoute, vc)))
+      : null;
+
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />
@@ -116,7 +130,23 @@ export default async function HomePage({ searchParams }: PageProps) {
               journey with confidence.
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            {leadFare !== null && leadRoute && (
+              <a
+                href="#quote"
+                className="focus-ring mt-6 flex max-w-xl flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border border-white/20 bg-white/5 px-4 py-3 hover:bg-white/10"
+              >
+                <span className="text-background/70 text-sm">
+                  {shortPlace(leadRoute.originLabel)} → {leadRoute.destinationLabel}
+                </span>
+                <span className="text-xl font-semibold tracking-tight sm:text-2xl">
+                  <span className="text-background/70 text-sm font-normal">from </span>
+                  <Fare nad={leadFare} />
+                </span>
+                <span className="text-background/70 text-sm">{pricingUnitLabel(leadRoute)}, not per person</span>
+              </a>
+            )}
+
+            <div className="mt-5 flex flex-wrap gap-3">
               <Button asChild size="lg" className="press bg-brand text-brand-foreground hover:bg-brand-hover h-12">
                 <Link href="/journey">
                   Price any route in Namibia
