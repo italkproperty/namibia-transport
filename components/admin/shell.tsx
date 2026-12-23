@@ -16,6 +16,7 @@ const TABS = [
   { href: "/admin/enquiries", label: "Enquiries" },
   { href: "/admin/reviews", label: "Reviews" },
   { href: "/admin/places", label: "Places" },
+  { href: "/admin/demand", label: "Demand" },
   { href: "/admin/pricing", label: "Pricing" },
   { href: "/admin/paytoday", label: "PayToday" },
 ] as const;
@@ -70,7 +71,7 @@ export async function AdminShell({
         </form>
       }
       tabs={
-        <nav aria-label="Sections" className="flex gap-1">
+        <nav aria-label="Sections" className="flex min-w-0 flex-1 gap-1 overflow-x-auto [&>a]:shrink-0 [&>a]:whitespace-nowrap">
           {TABS.map((tab) => {
             const isActive = tab.href === active;
             return (
@@ -113,8 +114,11 @@ function Frame({
           <Link href="/" aria-label="Namibia Transport">
             <Logo />
           </Link>
+          {/* Eleven sections do not fit a phone. The strip scrolls inside
+              itself so the page does not: before, the whole admin scrolled
+              sideways at 360px. */}
           {tabs}
-          <div className="ml-auto">{action}</div>
+          <div className="ml-auto shrink-0">{action}</div>
         </div>
       </header>
       <main className="mx-auto max-w-[110rem] px-4 py-6 sm:px-6">{children}</main>

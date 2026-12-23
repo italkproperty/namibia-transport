@@ -445,6 +445,19 @@ on 23 December that the first live sync brought the mailbox's emails in, using t
 credentials already set. Not yet confirmed live: the five-minute cron, and the automatic
 read when an email is opened in a quote tool.
 
+**The demand record, 24 December 2026.** `/admin/demand` shows what travellers ask for:
+places, drives, group size, vehicle named, country, month of travel, enquiries per week.
+Each enquiry email in the inbox is read once by the model into a `demand_records` row
+(`lib/demand/extract.ts`, three per cron run, more from a button); place names are stored
+as written and resolved against the road model when the figures are drawn
+(`lib/demand/aggregate.ts`), so a lodge verified later counts retroactively, and a name the
+model cannot place is listed as a candidate for `/admin/places`. Country comes from a phone
+number in international form only (`lib/demand/phone-country.ts`); an email-domain country
+is a weaker sign and shown apart. "Quoted or booked" beside it is the bookings table and is
+never added to the emailed figures. Needs the demand block at the bottom of
+`db/manual/RUN-ME.sql`. The live model read is untested from the build environment.
+`tests/demand.test.ts`.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the

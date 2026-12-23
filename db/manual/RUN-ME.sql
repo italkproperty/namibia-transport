@@ -579,3 +579,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS "inbox_messages_message_id_key" ON "inbox_mess
 CREATE INDEX IF NOT EXISTS "inbox_messages_received_idx" ON "inbox_messages" ("received_at" DESC);
 CREATE INDEX IF NOT EXISTS "inbox_messages_from_idx" ON "inbox_messages" ("from_email");
 
+
+/* ---------------------------------------------------------------------------
+ * 24 December 2026 — the demand record.
+ *
+ * What each emailed enquiry asked for: places, group size, vehicle, country.
+ * Without this table /admin/demand says so and nothing else changes.
+ * ------------------------------------------------------------------------- */
+
+CREATE TABLE IF NOT EXISTS "demand_records" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "inbox_message_id" uuid NOT NULL REFERENCES "inbox_messages" ("id") ON DELETE CASCADE,
+  "received_at" timestamptz NOT NULL,
+  "from_email" text,
+  "is_enquiry" boolean NOT NULL,
+  "customer_name" text,
+  "phone" text,
+  "country" text,
+  "country_basis" text,
+  "passengers" integer,
+  "vehicle_requested" text,
+  "trip_kind" text,
+  "travel_date" text,
+  "stops" jsonb NOT NULL DEFAULT '[]'::jsonb,
+  "created_at" timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "demand_records_message_key" ON "demand_records" ("inbox_message_id");
+CREATE INDEX IF NOT EXISTS "demand_records_received_idx" ON "demand_records" ("received_at" DESC);
+

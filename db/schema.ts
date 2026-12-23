@@ -1177,3 +1177,44 @@ export const inboxMessages = pgTable(
 );
 
 export type InboxMessage = typeof inboxMessages.$inferSelect;
+
+/**
+ * What each emailed enquiry asked for: the demand record.
+ *
+ * One row per inbox message that has been read, whether or not it turned out
+ * to be an enquiry (a row with `isEnquiry` false exists so the message is not
+ * read twice). It holds what was asked, not what was sold — the sold side is
+ * the bookings table — because vehicle acquisition should follow what people
+ * want, including the trips we could not serve.
+ *
+ * Place names are kept as written and resolved against the road model when
+ * the figures are drawn, so a lodge verified later counts retroactively.
+ */
+export const demandRecords = pgTable(
+  "demand_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    inboxMessageId: uuid("inbox_message_id")
+      .notNull()
+      .references(() => inboxMessages.id, { onDelete: "cascade" }),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    fromEmail: text("from_email"),
+    isEnquiry: boolean("is_enquiry").notNull(),
+    customerName: text("customer_name"),
+    phone: text("phone"),
+    /** ISO country, and whether it came from the phone number or the email domain. */
+    country: text("country"),
+    countryBasis: text("country_basis"),
+    passengers: integer("passengers"),
+    vehicleRequested: text("vehicle_requested"),
+    tripKind: text("trip_kind"),
+    travelDate: text("travel_date"),
+    stops: jsonb("stops").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("demand_records_message_key").on(t.inboxMessageId),
+    index("demand_records_received_idx").on(t.receivedAt.desc()),
+  ],
+);
+
