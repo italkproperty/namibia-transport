@@ -35,7 +35,7 @@ export default async function PublicCharterQuotePage({ params, searchParams }: {
   if (!quote || quote.status !== "sent" || !quote.validUntil || quote.validUntil.getTime() < Date.now()) notFound();
   const [version] = await db.select().from(charterQuoteVersions)
     .where(eq(charterQuoteVersions.quoteId, quote.id))
-    .orderBy(charterQuoteVersions.version).limit(1);
+    .orderBy(desc(charterQuoteVersions.version)).limit(1);
   if (!version) notFound();
   let latestPayment: { status: string } | undefined;
   let paymentLedgerAvailable = true;
