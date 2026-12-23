@@ -174,7 +174,7 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             <label htmlFor="charter-vehicle" className="text-sm font-medium">Vehicle class</label>
             <select id="charter-vehicle" name="vehicleClassId" value={vehicleClassId} onChange={(event) => setVehicleClassId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
               {vehicles.map((vehicle) => {
-                const fallbackAvailable = /suv|4x4/i.test(vehicle.name);
+                const fallbackAvailable = /suv|4x4|quantum/i.test(vehicle.name);
                 const selectable = vehicle.hasProfile || fallbackAvailable;
                 return <option key={vehicle.id} value={vehicle.id} disabled={!selectable}>{vehicle.name}{selectable && !vehicle.hasProfile ? " — temporary costing fallback" : vehicle.hasProfile ? "" : " — cost profile required"}</option>;
               })}
@@ -204,7 +204,7 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             <div className="space-y-1"><label htmlFor="otherCosts" className="text-xs font-medium">Other supplier costs (N$ total)</label><Input id="otherCosts" name="otherCosts" type="number" min="0" step="1" defaultValue="0" /></div>
           </div>
         </div>
-        <Button type="submit" disabled={pending || stops.some((stop) => !stop) || !vehicles.some((vehicle) => vehicle.id === vehicleClassId && (vehicle.hasProfile || /suv|4x4/i.test(vehicle.name)))}>{pending ? "Calculating verified route…" : "Calculate charter cost and price"}</Button>
+        <Button type="submit" disabled={pending || stops.some((stop) => !stop) || !vehicles.some((vehicle) => vehicle.id === vehicleClassId && (vehicle.hasProfile || /suv|4x4|quantum/i.test(vehicle.name)))}>{pending ? "Calculating verified route…" : "Calculate charter cost and price"}</Button>
       </form>
 
       {state && !state.ok && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{state.message}</p>}
