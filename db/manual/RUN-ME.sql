@@ -472,3 +472,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS "places_slug_key" ON "places" ("slug");
  *   SELECT count(*) FROM information_schema.tables
  *    WHERE table_schema = 'public' AND table_name = 'places';
  */
+
+/* ---------------------------------------------- 23 December 2026 (charter costing v2) -- */
+-- Current operator-confirmed fuel prices for future charter calculations.
+-- Existing quote versions remain untouched because each version stores its
+-- own fuel price snapshot. These updates only affect the live reusable
+-- vehicle cost profiles; petrol and diesel are deliberately updated by type.
+UPDATE "charter_vehicle_cost_profiles"
+SET "fuel_price_per_litre" = CASE
+  WHEN "fuel_type" = 'petrol' THEN 26.57
+  WHEN "fuel_type" = 'diesel' THEN 29.95
+  ELSE "fuel_price_per_litre"
+END,
+"updated_at" = now()
+WHERE "fuel_type" IN ('petrol', 'diesel')
+  AND "fuel_price_per_litre" IS DISTINCT FROM CASE
+    WHEN "fuel_type" = 'petrol' THEN 26.57
+    WHEN "fuel_type" = 'diesel' THEN 29.95
+    ELSE "fuel_price_per_litre"
+  END;
