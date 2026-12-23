@@ -525,8 +525,9 @@ COMMIT;
  * 24 December 2026 — the Land Cruiser, for charters only.
  *
  * A safari vehicle a client may ask for by name. Inactive, so it is offered in
- * the charter planner and never on the public site. Capacity and luggage are
- * placeholders to confirm against the actual vehicle hired.
+ * the charter planner and never on the public site. Six seats is the operator's
+ * figure (24 December 2026); the luggage count is still a placeholder to
+ * confirm against the vehicle actually hired.
  * ------------------------------------------------------------------------- */
 
 INSERT INTO "vehicle_classes" (
