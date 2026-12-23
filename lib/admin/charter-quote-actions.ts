@@ -5,7 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { charterQuoteVersions, charterQuotes } from "@/db/schema";
-import { WRITE_DEADLINE_MS, withDeadline } from "@/lib/deadline";
+import { DeadlineExceeded, READ_DEADLINE_MS, WRITE_DEADLINE_MS, withDeadline } from "@/lib/deadline";
 import { getAdminGateState } from "@/lib/admin/auth";
 import { benchmarkRunningCost, charterVehicleHireRate, defaultCharterProfile, type RunningCostBenchmark } from "@/lib/charter/defaults";
 import { approvalProblem, readQuoteEconomics, reviseSnapshotPrice } from "@/lib/charter/approval";
@@ -252,6 +252,18 @@ async function calculateRequest(request: CharterDraftRequest) {
   return { settings, vehicle, profile, profileSource, benchmark, hire: hireUsed, effectiveNonFuelRunningCostPerKm, route, result };
 }
 
+/**
+ * How long a priced calculation may sit on screen before it must be redone.
+ *
+ * It was fifteen minutes, and the log for 23 December shows what that cost:
+ * two saves refused in a row with "this calculation has expired". Checking a
+ * charter against the client's email, or taking a phone call, takes longer
+ * than that. Nothing the price depends on changes within a working session —
+ * the route is measured, the rates are settings — so two hours is safe, and
+ * the signature still stops a calculation from being altered or reused later.
+ */
+const CALCULATION_TTL_MS = 2 * 60 * 60 * 1000;
+
 type SignedCalculationPayload = {
   version: 1;
   issuedAt: number;
@@ -303,7 +315,7 @@ function verifySignedCalculation(token: string): SignedCalculationPayload {
   let payload: SignedCalculationPayload;
   try { payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as SignedCalculationPayload; }
   catch { throw new Error("The quote calculation could not be read. Calculate the route again."); }
-  if (payload.version !== 1 || !Number.isFinite(payload.issuedAt) || Date.now() - payload.issuedAt > 15 * 60 * 1000 || payload.issuedAt > Date.now() + 60_000) {
+  if (payload.version !== 1 || !Number.isFinite(payload.issuedAt) || Date.now() - payload.issuedAt > CALCULATION_TTL_MS || payload.issuedAt > Date.now() + 60_000) {
     throw new Error("This calculation has expired. Calculate the route again before saving.");
   }
   if (!payload.request || !payload.calculated?.route || !payload.calculated?.result || !payload.calculated?.vehicle || !Array.isArray(payload.request.stops)) {
@@ -520,14 +532,23 @@ export async function issueCharterQuoteAction(
   const acknowledgedLoss = form.get("acknowledgeLoss") === "on";
   try {
     const db = getDb();
-    const [quote] = await db.select().from(charterQuotes).where(eq(charterQuotes.id, id)).limit(1);
+    // Every database step here is bounded. Issuing was the one charter write
+    // left without a deadline, and on 23 December it sat on "Issuing…" with
+    // nothing in the log: a statement the pooler never answered. A deadline
+    // turns that into an answer within seconds and retires the stalled
+    // connection, so pressing the button again works.
+    const [quote] = await withDeadline("issue charter quote: read", READ_DEADLINE_MS, () =>
+      db.select().from(charterQuotes).where(eq(charterQuotes.id, id)).limit(1),
+    );
     if (!quote) return { ok: false, message: "The charter draft could not be found." };
     if (quote.status === "paid" || quote.status === "cancelled") {
       return { ok: false, message: "A paid or cancelled quote cannot be issued again." };
     }
-    const latest = await db.select().from(charterQuoteVersions)
-      .where(eq(charterQuoteVersions.quoteId, id))
-      .orderBy(desc(charterQuoteVersions.version)).limit(1);
+    const latest = await withDeadline("issue charter quote: version", READ_DEADLINE_MS, () =>
+      db.select().from(charterQuoteVersions)
+        .where(eq(charterQuoteVersions.quoteId, id))
+        .orderBy(desc(charterQuoteVersions.version)).limit(1),
+    );
     if (!latest[0]) return { ok: false, message: "This quote has no saved pricing version. Rebuild or restore the draft before issuing." };
 
     const saved = latest[0].snapshot && typeof latest[0].snapshot === "object" && !Array.isArray(latest[0].snapshot)
@@ -546,7 +567,7 @@ export async function issueCharterQuoteAction(
     const token = randomBytes(12).toString("base64url");
     const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const issuedAt = new Date();
-    await db.transaction(async (tx) => {
+    await withDeadline("issue charter quote: write", WRITE_DEADLINE_MS, () => db.transaction(async (tx) => {
       if (belowTarget || lossMaking) {
         const approvalSnapshot = {
           ...saved,
@@ -589,7 +610,7 @@ export async function issueCharterQuoteAction(
           updatedAt: issuedAt,
         }).where(eq(charterQuotes.id, id));
       }
-    });
+    }));
 
     revalidatePath("/admin/quotes/charter/drafts");
     revalidatePath(`/admin/quotes/charter/drafts/${id}`);
@@ -603,6 +624,9 @@ export async function issueCharterQuoteAction(
     return { ok: true, url: `${cleanOrigin}/q/${token}`, validUntil: validUntil.toISOString() };
   } catch (error) {
     console.error("[charter-quote] issue failed", error);
+    if (error instanceof DeadlineExceeded) {
+      return { ok: false, message: "The database did not answer in time, so the quote was not issued. Press the button again; it normally works on the second try." };
+    }
     return { ok: false, message: "The quote could not be issued. No customer link was created; try again or check the server logs." };
   }
 }
