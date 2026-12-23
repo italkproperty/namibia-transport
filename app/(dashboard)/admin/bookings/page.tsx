@@ -142,13 +142,38 @@ export default async function AdminBookingsPage({ searchParams }: PageProps) {
     direction: dirParam === "asc" ? ("asc" as const) : ("desc" as const),
   };
 
-  const [rows, total, summary, driverRows, assignments] = await Promise.all([
+  /**
+   * Six statements at once, and no more. The pool opens six sockets and puts
+   * one statement on each (db/index.ts), and this wave is exactly six: the
+   * list, the count, and the four inside `getAdminSummary`.
+   *
+   * It used to be eight. The drivers and the assignments were the seventh and
+   * eighth, so they queued for a free socket while their six-second deadline
+   * was already running. In production they lost that race on every load —
+   * the log shows the same two reads, and only those two, dying at 6000 ms on
+   * 19 November and again on 23 December. The page then waited the full six
+   * seconds, and because a deadline retires the pool, the next load began
+   * cold and did it again. That is what "signing in takes long" was.
+   *
+   * They now run in the second wave below, which is five. Before adding a
+   * read to either wave, count it.
+   */
+  const [rows, total, summary] = await Promise.all([
     listBookings(filters),
     countBookings(filters),
     getAdminSummary(),
-    listDrivers(),
-    assignmentsByBooking(),
   ]);
+
+  // The second wave: five statements, each on a socket of its own.
+  const [driverRows, assignments, pendingTransfers, submittedDetails, invoiceLinks] =
+    await Promise.all([
+      listDrivers(),
+      assignmentsByBooking(),
+      // Money a traveller says they have sent.
+      listPendingTransfers(),
+      listSubmittedDetails(),
+      invoiceLinksFor(rows.map((row) => row.groupRef ?? row.ref)),
+    ]);
 
   const pendingPaymentRefs = rows
     .filter((row) => row.status === "pending_payment")
@@ -197,11 +222,6 @@ export default async function AdminBookingsPage({ searchParams }: PageProps) {
 
   // Money a traveller says they have sent. Above everything else on the page
   // because it is the only item here with somebody waiting on the other end.
-  const [pendingTransfers, submittedDetails, invoiceLinks] = await Promise.all([
-    listPendingTransfers(),
-    listSubmittedDetails(),
-    invoiceLinksFor(rows.map((row) => row.groupRef ?? row.ref)),
-  ]);
 
   /**
    * What did not load.

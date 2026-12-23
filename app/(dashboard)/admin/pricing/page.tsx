@@ -39,13 +39,17 @@ export default async function AdminPricingPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const [config, classes, routeCatalog, charterSettings, pending] = await Promise.all([
+  // Six statements at once and no more: the pool has six sockets, and a
+  // seventh read queues while its deadline runs (see /admin/bookings, where
+  // that cost six seconds on every load). These four make six; the migration
+  // check follows on its own.
+  const [config, classes, routeCatalog, charterSettings] = await Promise.all([
     getPricingConfig(),
     listVehicleClasses(),
     listRoutes({ activeOnly: true }),
     getCharterCostSettings(),
-    pendingMigrations(),
   ]);
+  const pending = await pendingMigrations();
 
   const charterMigrationReady = !pending.some((item) =>
     item.column === "pricing_settings.charter_target_contribution_margin" ||
