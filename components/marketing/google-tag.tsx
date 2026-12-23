@@ -1,6 +1,5 @@
 import { adsId } from "@/lib/marketing/google-ads";
 
-/** GA4 web stream for www.namibiatransport.com. */
 const GA4_ID = "G-E6NCTCF04D";
 
 /**
@@ -47,10 +46,11 @@ const GA4_ID = "G-E6NCTCF04D";
  */
 export function GoogleTag() {
   const id = adsId();
+  const tagId = id ?? GA4_ID;
 
   return (
     <>
-      <script async src={`https://www.googletagmanager.com/gtag/js?id=${id ?? GA4_ID}`} />
+      <script async src={`https://www.googletagmanager.com/gtag/js?id=${tagId}`} />
       <script
         id="gtag-init"
         dangerouslySetInnerHTML={{
@@ -64,7 +64,7 @@ gtag('consent', 'default', {
   analytics_storage: 'denied'
 });
 gtag('js', new Date());
-${id ? `gtag('config', '${id}');` : ''}
+${id ? `gtag('config', '${id}');` : ""}
 gtag('config', '${GA4_ID}');
 `,
         }}
