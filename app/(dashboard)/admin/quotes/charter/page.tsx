@@ -21,7 +21,7 @@ export const maxDuration = 30;
 
 export default async function CharterQuotePage() {
   const [classes, settings] = await Promise.all([
-    listVehicleClasses(),
+    listCharterVehicleClasses(),
     getCharterCostSettings(),
   ]);
   const vehicles = classes.map((vehicle) => ({
