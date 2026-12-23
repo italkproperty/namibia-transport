@@ -406,7 +406,8 @@ still unconfirmed, and a leaked credential is either rotated or it is live.
 **Charter costing, 23 December 2026.** A charter is costed as: daily vehicle hire (Polo 950,
 SUV 1,700, Quantum 3,206.50 zero-excess, reference rates in `lib/charter/defaults.ts`,
 overridable per quote), fuel on every kilometre driven (petrol 26.57, diesel 29.95), driver
-pay per kilometre plus an optional day rate, and the typed extras. **The hire covers wear**
+pay per kilometre (the operator pays per kilometre only; a day rate exists per quote and
+defaults to 0), and the typed extras. **The hire covers wear**
 (operator-confirmed), so no per-kilometre wear is added; charging both counted the car
 twice. Blank positioning fields are measured by road from Windhoek. A margin target is
 advice, not a lock: `lib/charter/approval.ts` gives three levels, below-target issues with
