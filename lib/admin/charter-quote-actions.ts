@@ -10,7 +10,7 @@ import { getAdminGateState } from "@/lib/admin/auth";
 import { benchmarkRunningCost, charterVehicleHireRate, defaultCharterProfile, type RunningCostBenchmark } from "@/lib/charter/defaults";
 import { priceCharterItinerary } from "@/lib/charter/itinerary-costing";
 import { getCharterCostSettings } from "@/lib/charter/settings";
-import { listVehicleClasses } from "@/lib/maps";
+import { listCharterVehicleClasses } from "@/lib/maps";
 import { getPricingConfig, profileFor } from "@/lib/pricing/settings";
 import { routeCharterItinerary, searchCharterDestinations, type ResolvedDestination } from "@/lib/maps/charter-routing";
 
