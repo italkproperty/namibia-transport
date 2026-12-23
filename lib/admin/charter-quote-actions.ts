@@ -126,6 +126,7 @@ async function calculateRequest(request: CharterDraftRequest) {
   if (!hire) {
     throw new Error("No vehicle hire cost is configured for this class. Add a verified daily hire rate before pricing.");
   }
+  const effectiveNonFuelRunningCostPerKm = hire.profile.supplierPackage ? 0 : profile.nonFuelRunningCostPerKm;
   const route = await routeCharterItinerary(request.stops);
   const totalDrivenKm = route.totalDistanceKm + request.positioningKm + request.localKm;
   const result = priceCharterItinerary({
@@ -133,7 +134,7 @@ async function calculateRequest(request: CharterDraftRequest) {
     positioningKm: request.positioningKm,
     localKm: request.localKm,
     fuel: { fuelType: profile.fuelType, litresPer100Km: profile.litresPer100Km, pricePerLitre: profile.fuelPricePerLitre },
-    nonFuelRunningCostPerKm: profile.nonFuelRunningCostPerKm,
+    nonFuelRunningCostPerKm: effectiveNonFuelRunningCostPerKm,
     items: [
       { id: "vehicle-hire", label: "Vehicle hire", quantity: request.vehicleHireDays, unitCost: hire.dailyRate, unit: "day" },
       { id: "driver-distance", label: "Driver distance payout", quantity: totalDrivenKm, unitCost: request.driverRatePerKm, unit: "km" },
@@ -144,7 +145,7 @@ async function calculateRequest(request: CharterDraftRequest) {
     targetContributionMargin: settings.targetContributionMargin,
     paymentFeeRate: settings.paymentFeeRate,
   });
-  return { settings, vehicle, profile, profileSource, benchmark, route, result };
+  return { settings, vehicle, profile, profileSource, benchmark, hire, effectiveNonFuelRunningCostPerKm, route, result };
 }
 
 type SignedCalculationPayload = {
@@ -238,7 +239,7 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
         fuelType: calculated.profile.fuelType,
         litresPer100Km: calculated.profile.litresPer100Km,
         fuelPricePerLitre: calculated.profile.fuelPricePerLitre,
-        nonFuelRunningCostPerKm: calculated.profile.nonFuelRunningCostPerKm,
+        nonFuelRunningCostPerKm: calculated.effectiveNonFuelRunningCostPerKm,
         benchmark: calculated.benchmark,
       },
     };
@@ -300,6 +301,8 @@ export async function saveCharterQuoteDraftAction(_previous: SaveCharterDraftSta
       route: calculated.route,
       vehicle: { id: calculated.vehicle.id, name: calculated.vehicle.name },
       vehicleCostProfile: calculated.profile,
+      vehicleHireProfile: calculated.hire.profile,
+      vehicleHire: { days: trustedRequest.vehicleHireDays, dailyRate: calculated.hire.dailyRate, total: calculated.hire.total },
       settings: {
         targetContributionMargin: calculated.settings.targetContributionMargin,
         paymentFeeRate: calculated.settings.paymentFeeRate,
