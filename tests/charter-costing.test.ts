@@ -82,9 +82,26 @@ assert.throws(
   };
   const suv = defaultCharterProfile({ slug: "suv-4x4", name: "SUV / 4x4" }, suvPublic);
   assert.equal(suv.fuelType, "diesel");
+  assert.equal(suv.fuelPricePerLitre, 29.95);
   assert.ok(suv.litresPer100Km >= 9, `an SUV default of ${suv.litresPer100Km} L/100 km is a sedan figure`);
   assert.ok(suv.nonFuelRunningCostPerKm > 0, "wear is never free");
   const bench = benchmarkRunningCost(suv, suvPublic);
+
+  const sedan = defaultCharterProfile(
+    { slug: "private-sedan", name: "Private Car" },
+    { slug: "private-sedan", runningCost: { tar: 5.32, gravel: 7.21 }, minimumDriverNeed: 500 },
+  );
+  assert.equal(sedan.fuelType, "petrol");
+  assert.equal(sedan.fuelPricePerLitre, 26.57);
+  assert.equal(sedan.litresPer100Km, 8);
+
+  const quantum = defaultCharterProfile(
+    { slug: "quantum-14", name: "Toyota Quantum 14-seater" },
+    { slug: "quantum-14", runningCost: { tar: 7, gravel: 9 }, minimumDriverNeed: 900 },
+  );
+  assert.equal(quantum.fuelType, "diesel");
+  assert.equal(quantum.fuelPricePerLitre, 29.95);
+  assert.equal(quantum.litresPer100Km, 12);
   // Wear is rounded to the cent, so the total can sit a cent above the public figure — never below.
   assert.ok(bench.charterPerKm >= 5.32 && bench.charterPerKm <= 5.33, `default recovers ${bench.charterPerKm}/km against 5.32`);
   assert.equal(bench.belowPublic, false);
