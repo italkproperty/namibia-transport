@@ -440,8 +440,10 @@ unless `IMAP_HOST`/`IMAP_USER`/`IMAP_PASSWORD` say otherwise. A first sort into 
 reply or other is made without a model (`lib/inbox/classify.ts`) and only decides what is
 shown first. "Quote a transfer" and "Plan a charter" open the quote tools with the email
 loaded and read automatically. Nothing replies on its own. Needs the inbox block at the
-bottom of `db/manual/RUN-ME.sql` and `CRON_SECRET` set in Vercel. The live IMAP path is
-untested from the build environment: the first sync in production is the test.
+bottom of `db/manual/RUN-ME.sql` and `CRON_SECRET` set in Vercel. The operator confirmed
+on 23 December that the first live sync brought the mailbox's emails in, using the SMTP
+credentials already set. Not yet confirmed live: the five-minute cron, and the automatic
+read when an email is opened in a quote tool.
 
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
