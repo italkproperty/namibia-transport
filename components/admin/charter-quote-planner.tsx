@@ -92,7 +92,8 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
   const [state, action, pending] = React.useActionState<CharterPriceState, FormData>(priceCharterItineraryAction, null);
   const [savedDraft, saveAction, saving] = React.useActionState<SaveCharterDraftState, FormData>(saveCharterQuoteDraftAction, null);
   const [vehicleClassId, setVehicleClassId] = React.useState(vehicles.find((item) => item.hasProfile)?.id ?? "");
-  const [positioningKm, setPositioningKm] = React.useState("0");
+  const [pickupPositioningKm, setPickupPositioningKm] = React.useState("0");
+  const [postTripPositioningKm, setPostTripPositioningKm] = React.useState("0");
   const [localKm, setLocalKm] = React.useState("0");
   const [driverDays, setDriverDays] = React.useState("1");
   const [vehicleHireDays, setVehicleHireDays] = React.useState("1");
@@ -181,9 +182,14 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             </select>
           </div>
           <div className="space-y-1">
-            <label htmlFor="positioningKm" className="text-sm font-medium">Empty positioning distance (km)</label>
-            <Input id="positioningKm" name="positioningKm" type="number" min="0" step="1" value={positioningKm} onChange={(event) => setPositioningKm(event.target.value)} />
-            <p className="text-xs text-muted-foreground">Only kilometres outside the customer route. Do not count the same distance twice.</p>
+            <label htmlFor="pickupPositioningKm" className="text-sm font-medium">Empty kilometres to customer pickup</label>
+            <Input id="pickupPositioningKm" name="pickupPositioningKm" type="number" min="0" step="1" value={pickupPositioningKm} onChange={(event) => setPickupPositioningKm(event.target.value)} />
+            <p className="text-xs text-muted-foreground">Distance from the vehicle's starting location to the first customer pickup.</p>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="postTripPositioningKm" className="text-sm font-medium">Empty kilometres after final drop-off</label>
+            <Input id="postTripPositioningKm" name="postTripPositioningKm" type="number" min="0" step="1" value={postTripPositioningKm} onChange={(event) => setPostTripPositioningKm(event.target.value)} />
+            <p className="text-xs text-muted-foreground">Return to base or travel empty to the next assignment. Enter 0 if the vehicle continues with a paying job.</p>
           </div>
           <div className="space-y-1">
             <label htmlFor="localKm" className="text-sm font-medium">Local excursions / driving (km)</label>
@@ -229,7 +235,7 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
           </p>
           {state.assumptions.source === "default" && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">No charter cost profile is saved for {state.vehicleName}, so this price uses figures derived from the public fare model. Save the real consumption, fuel price and wear under Admin → Pricing before relying on it.</p>}
           {state.assumptions.benchmark.belowPublic && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">This quote runs the vehicle for less per kilometre than a public transfer in the same class. Fuel and wear are under-recovered; check the profile under Admin → Pricing before sending.</p>}
-          {state.request.positioningKm === 0 && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">Empty positioning is 0 km. The driver&rsquo;s drive to the first stop and home after the last are not in this price unless the itinerary already starts and ends at base.</p>}
+          {state.request.pickupPositioningKm + state.request.postTripPositioningKm === 0 && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">Both empty positioning inputs are 0 km. The drive to the customer pickup and the empty return/repositioning after drop-off are not included unless the vehicle starts and finishes at its actual base.</p>}
           {state.result.belowTargetMargin && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">This price is below the configured target margin. Do not send it without reviewing the economics.</p>}
           <p className="text-xs text-muted-foreground">Routing source: Mapbox. Retrieved {new Date(state.result.route.retrievedAt).toLocaleString()}. Saving creates a private draft and immutable version-1 cost/price snapshot. It does not approve, issue, or send the quote.</p>
           <form action={saveAction} className="space-y-3 border-t pt-4">
