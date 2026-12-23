@@ -7,7 +7,7 @@ import { getDb, isDatabaseConfigured } from "@/db";
 import { charterQuoteVersions, charterQuotes } from "@/db/schema";
 import { WRITE_DEADLINE_MS, withDeadline } from "@/lib/deadline";
 import { getAdminGateState } from "@/lib/admin/auth";
-import { benchmarkRunningCost, defaultCharterProfile, type RunningCostBenchmark } from "@/lib/charter/defaults";
+import { benchmarkRunningCost, charterVehicleHireRate, defaultCharterProfile, PROVISIONAL_DRIVER_PAYOUT_PER_KM, type RunningCostBenchmark } from "@/lib/charter/defaults";
 import { priceCharterItinerary } from "@/lib/charter/itinerary-costing";
 import { getCharterCostSettings } from "@/lib/charter/settings";
 import { listVehicleClasses } from "@/lib/maps";
@@ -33,8 +33,9 @@ export type CharterDraftRequest = {
   vehicleClassId: string;
   positioningKm: number;
   localKm: number;
+  vehicleHireDays: number;
   driverDays: number;
-  driverDailyRate: number;
+  driverRatePerKm: number;
   accommodationNights: number;
   accommodationRate: number;
   parkFees: number;
@@ -121,7 +122,12 @@ async function calculateRequest(request: CharterDraftRequest) {
   const profile = storedProfile ?? defaultCharterProfile(vehicle, publicProfile);
   const profileSource: "stored" | "default" = storedProfile ? "stored" : "default";
   const benchmark = benchmarkRunningCost(profile, publicProfile);
+  const hire = charterVehicleHireRate(vehicle, request.vehicleHireDays);
+  if (!hire) {
+    throw new Error("No vehicle hire cost is configured for this class. Add a verified daily hire rate before pricing.");
+  }
   const route = await routeCharterItinerary(request.stops);
+  const totalDrivenKm = route.totalDistanceKm + request.positioningKm + request.localKm;
   const result = priceCharterItinerary({
     route,
     positioningKm: request.positioningKm,
@@ -129,7 +135,8 @@ async function calculateRequest(request: CharterDraftRequest) {
     fuel: { fuelType: profile.fuelType, litresPer100Km: profile.litresPer100Km, pricePerLitre: profile.fuelPricePerLitre },
     nonFuelRunningCostPerKm: profile.nonFuelRunningCostPerKm,
     items: [
-      { id: "driver-days", label: "Driver days", quantity: request.driverDays, unitCost: request.driverDailyRate, unit: "day" },
+      { id: "vehicle-hire", label: "Vehicle hire", quantity: request.vehicleHireDays, unitCost: hire.dailyRate, unit: "day" },
+      { id: "driver-distance", label: "Driver distance payout", quantity: totalDrivenKm, unitCost: request.driverRatePerKm, unit: "km" },
       { id: "accommodation", label: "Driver accommodation", quantity: request.accommodationNights, unitCost: request.accommodationRate, unit: "night" },
       { id: "park-fees", label: "Park and permit fees", quantity: 1, unitCost: request.parkFees, unit: "trip" },
       { id: "other-suppliers", label: "Other supplier costs", quantity: 1, unitCost: request.otherCosts, unit: "trip" },
@@ -210,8 +217,9 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
       vehicleClassId: String(form.get("vehicleClassId") ?? ""),
       positioningKm: readNumber(form, "positioningKm", "Empty positioning kilometres", 100000),
       localKm: readNumber(form, "localKm", "Local excursion kilometres", 100000),
+      vehicleHireDays: readNumber(form, "vehicleHireDays", "Vehicle hire days", 365),
       driverDays: readNumber(form, "driverDays", "Driver days", 365),
-      driverDailyRate: readNumber(form, "driverDailyRate", "Driver daily rate"),
+      driverRatePerKm: readNumber(form, "driverRatePerKm", "Driver payout per kilometre", 100),
       accommodationNights: readNumber(form, "accommodationNights", "Accommodation nights", 365),
       accommodationRate: readNumber(form, "accommodationRate", "Accommodation rate"),
       parkFees: readNumber(form, "parkFees", "Park and permit fees"),
