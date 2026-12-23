@@ -5,7 +5,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { AdminShell } from "@/components/admin/shell";
 import { CharterQuotePlanner } from "@/components/admin/charter-quote-planner";
 import { CharterAiConversationIntake } from "@/components/admin/charter-ai-conversation-intake";
-import { listVehicleClasses } from "@/lib/maps";
+import { listCharterVehicleClasses } from "@/lib/maps";
 import { getCharterCostSettings } from "@/lib/charter/settings";
 
 export const metadata: Metadata = {
@@ -21,7 +21,7 @@ export const maxDuration = 30;
 
 export default async function CharterQuotePage() {
   const [classes, settings] = await Promise.all([
-    listVehicleClasses(),
+    listCharterVehicleClasses(),
     getCharterCostSettings(),
   ]);
   const vehicles = classes.map((vehicle) => ({

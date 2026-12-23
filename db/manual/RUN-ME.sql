@@ -472,3 +472,50 @@ CREATE UNIQUE INDEX IF NOT EXISTS "places_slug_key" ON "places" ("slug");
  *   SELECT count(*) FROM information_schema.tables
  *    WHERE table_schema = 'public' AND table_name = 'places';
  */
+
+BEGIN;
+
+/* ---------------------------------------------- 23 December 2026 (charter costing v2) -- */
+-- Current operator-confirmed fuel prices for future charter calculations.
+-- Existing quote versions remain untouched because each version stores its
+-- own fuel price snapshot. These updates only affect the live reusable
+-- vehicle cost profiles; petrol and diesel are deliberately updated by type.
+UPDATE "charter_vehicle_cost_profiles"
+SET "fuel_price_per_litre" = CASE
+  WHEN "fuel_type" = 'petrol' THEN 26.57
+  WHEN "fuel_type" = 'diesel' THEN 29.95
+  ELSE "fuel_price_per_litre"
+END,
+"updated_at" = now()
+WHERE "fuel_type" IN ('petrol', 'diesel')
+  AND "fuel_price_per_litre" IS DISTINCT FROM CASE
+    WHEN "fuel_type" = 'petrol' THEN 26.57
+    WHEN "fuel_type" = 'diesel' THEN 29.95
+    ELSE "fuel_price_per_litre"
+  END;
+
+-- A Quantum is available to the charter planner only. Keep it inactive in the
+-- public vehicle catalogue so the new reference class cannot appear as a
+-- standard transfer option with an unconfigured public fare multiplier.
+INSERT INTO "vehicle_classes" (
+  "id", "slug", "name", "description", "capacity", "luggage_capacity",
+  "price_multiplier", "is_active", "sort_order"
+) VALUES (
+  'b6f2e4a2-5c21-4d6a-8a11-9a7f4d2b6101',
+  'quantum-14',
+  'Toyota Quantum 14-seater',
+  '14-passenger reference minibus for bespoke charter quotations; luggage capacity must be confirmed per vehicle.',
+  14,
+  0,
+  1.00,
+  false,
+  90
+)
+ON CONFLICT ("slug") DO UPDATE SET
+  "name" = EXCLUDED."name",
+  "description" = EXCLUDED."description",
+  "capacity" = EXCLUDED."capacity",
+  "luggage_capacity" = EXCLUDED."luggage_capacity",
+  "updated_at" = now();
+
+COMMIT;

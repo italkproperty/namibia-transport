@@ -7,10 +7,10 @@ import { getDb, isDatabaseConfigured } from "@/db";
 import { charterQuoteVersions, charterQuotes } from "@/db/schema";
 import { WRITE_DEADLINE_MS, withDeadline } from "@/lib/deadline";
 import { getAdminGateState } from "@/lib/admin/auth";
-import { benchmarkRunningCost, defaultCharterProfile, type RunningCostBenchmark } from "@/lib/charter/defaults";
+import { benchmarkRunningCost, charterVehicleHireRate, defaultCharterProfile, type RunningCostBenchmark } from "@/lib/charter/defaults";
 import { priceCharterItinerary } from "@/lib/charter/itinerary-costing";
 import { getCharterCostSettings } from "@/lib/charter/settings";
-import { listVehicleClasses } from "@/lib/maps";
+import { listCharterVehicleClasses } from "@/lib/maps";
 import { getPricingConfig, profileFor } from "@/lib/pricing/settings";
 import { routeCharterItinerary, searchCharterDestinations, type ResolvedDestination } from "@/lib/maps/charter-routing";
 
@@ -31,10 +31,12 @@ export async function searchCharterDestinationAction(query: string): Promise<Cha
 export type CharterDraftRequest = {
   stops: ResolvedDestination[];
   vehicleClassId: string;
-  positioningKm: number;
+  pickupPositioningKm: number;
+  postTripPositioningKm: number;
   localKm: number;
+  vehicleHireDays: number;
   driverDays: number;
-  driverDailyRate: number;
+  driverRatePerKm: number;
   accommodationNights: number;
   accommodationRate: number;
   parkFees: number;
@@ -48,6 +50,10 @@ export type CharterAssumptions = {
   litresPer100Km: number;
   fuelPricePerLitre: number;
   nonFuelRunningCostPerKm: number;
+  vehicleHireDailyRate: number;
+  vehicleHireDays: number;
+  vehicleHireSupplierPackage: boolean;
+  vehicleHireRateValidTo?: string;
   benchmark: RunningCostBenchmark;
 };
 
@@ -95,7 +101,7 @@ function validateStops(value: unknown): ResolvedDestination[] {
 async function calculateRequest(request: CharterDraftRequest) {
   const [settings, classes, pricing] = await Promise.all([
     getCharterCostSettings(),
-    listVehicleClasses(),
+    listCharterVehicleClasses(),
     getPricingConfig(),
   ]);
   const vehicle = classes.find((item) => item.id === request.vehicleClassId);
@@ -121,15 +127,23 @@ async function calculateRequest(request: CharterDraftRequest) {
   const profile = storedProfile ?? defaultCharterProfile(vehicle, publicProfile);
   const profileSource: "stored" | "default" = storedProfile ? "stored" : "default";
   const benchmark = benchmarkRunningCost(profile, publicProfile);
+  const hire = charterVehicleHireRate(vehicle, request.vehicleHireDays);
+  if (!hire) {
+    throw new Error("No vehicle hire cost is configured for this class. Add a verified daily hire rate before pricing.");
+  }
+  const effectiveNonFuelRunningCostPerKm = hire.profile.supplierPackage ? 0 : profile.nonFuelRunningCostPerKm;
   const route = await routeCharterItinerary(request.stops);
+  const positioningKm = request.pickupPositioningKm + request.postTripPositioningKm;
+  const totalDrivenKm = route.totalDistanceKm + positioningKm + request.localKm;
   const result = priceCharterItinerary({
     route,
-    positioningKm: request.positioningKm,
+    positioningKm,
     localKm: request.localKm,
     fuel: { fuelType: profile.fuelType, litresPer100Km: profile.litresPer100Km, pricePerLitre: profile.fuelPricePerLitre },
-    nonFuelRunningCostPerKm: profile.nonFuelRunningCostPerKm,
+    nonFuelRunningCostPerKm: effectiveNonFuelRunningCostPerKm,
     items: [
-      { id: "driver-days", label: "Driver days", quantity: request.driverDays, unitCost: request.driverDailyRate, unit: "day" },
+      { id: "vehicle-hire", label: "Vehicle hire", quantity: request.vehicleHireDays, unitCost: hire.dailyRate, unit: "day" },
+      { id: "driver-distance", label: "Driver distance payout", quantity: totalDrivenKm, unitCost: request.driverRatePerKm, unit: "km" },
       { id: "accommodation", label: "Driver accommodation", quantity: request.accommodationNights, unitCost: request.accommodationRate, unit: "night" },
       { id: "park-fees", label: "Park and permit fees", quantity: 1, unitCost: request.parkFees, unit: "trip" },
       { id: "other-suppliers", label: "Other supplier costs", quantity: 1, unitCost: request.otherCosts, unit: "trip" },
@@ -137,7 +151,7 @@ async function calculateRequest(request: CharterDraftRequest) {
     targetContributionMargin: settings.targetContributionMargin,
     paymentFeeRate: settings.paymentFeeRate,
   });
-  return { settings, vehicle, profile, profileSource, benchmark, route, result };
+  return { settings, vehicle, profile, profileSource, benchmark, hire, effectiveNonFuelRunningCostPerKm, route, result };
 }
 
 type SignedCalculationPayload = {
@@ -208,10 +222,12 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
     const request: CharterDraftRequest = {
       stops,
       vehicleClassId: String(form.get("vehicleClassId") ?? ""),
-      positioningKm: readNumber(form, "positioningKm", "Empty positioning kilometres", 100000),
+      pickupPositioningKm: readNumber(form, "pickupPositioningKm", "Empty kilometres to customer pickup", 100000),
+      postTripPositioningKm: readNumber(form, "postTripPositioningKm", "Empty kilometres after customer drop-off", 100000),
       localKm: readNumber(form, "localKm", "Local excursion kilometres", 100000),
+      vehicleHireDays: readNumber(form, "vehicleHireDays", "Vehicle hire days", 365),
       driverDays: readNumber(form, "driverDays", "Driver days", 365),
-      driverDailyRate: readNumber(form, "driverDailyRate", "Driver daily rate"),
+      driverRatePerKm: readNumber(form, "driverRatePerKm", "Driver payout per kilometre", 100),
       accommodationNights: readNumber(form, "accommodationNights", "Accommodation nights", 365),
       accommodationRate: readNumber(form, "accommodationRate", "Accommodation rate"),
       parkFees: readNumber(form, "parkFees", "Park and permit fees"),
@@ -230,7 +246,11 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
         fuelType: calculated.profile.fuelType,
         litresPer100Km: calculated.profile.litresPer100Km,
         fuelPricePerLitre: calculated.profile.fuelPricePerLitre,
-        nonFuelRunningCostPerKm: calculated.profile.nonFuelRunningCostPerKm,
+        nonFuelRunningCostPerKm: calculated.effectiveNonFuelRunningCostPerKm,
+        vehicleHireDailyRate: calculated.hire.dailyRate,
+        vehicleHireDays: request.vehicleHireDays,
+        vehicleHireSupplierPackage: calculated.hire.profile.supplierPackage,
+        vehicleHireRateValidTo: calculated.hire.profile.rateValidTo,
         benchmark: calculated.benchmark,
       },
     };
@@ -292,6 +312,8 @@ export async function saveCharterQuoteDraftAction(_previous: SaveCharterDraftSta
       route: calculated.route,
       vehicle: { id: calculated.vehicle.id, name: calculated.vehicle.name },
       vehicleCostProfile: calculated.profile,
+      vehicleHireProfile: calculated.hire.profile,
+      vehicleHire: { days: trustedRequest.vehicleHireDays, dailyRate: calculated.hire.dailyRate, total: calculated.hire.total },
       settings: {
         targetContributionMargin: calculated.settings.targetContributionMargin,
         paymentFeeRate: calculated.settings.paymentFeeRate,
@@ -378,6 +400,8 @@ export async function issueCharterQuoteAction(
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     return { ok: false, message: "The quote reference is invalid." };
   }
+  const approvalReason = String(form.get("approvalReason") ?? "").trim();
+  const ownerApprovalPassword = String(form.get("ownerApprovalPassword") ?? "");
   try {
     const db = getDb();
     const [quote] = await db.select().from(charterQuotes).where(eq(charterQuotes.id, id)).limit(1);
@@ -388,19 +412,85 @@ export async function issueCharterQuoteAction(
     const latest = await db.select().from(charterQuoteVersions)
       .where(eq(charterQuoteVersions.quoteId, id))
       .orderBy(desc(charterQuoteVersions.version)).limit(1);
-    const snapshot = latest[0]?.snapshot as { requiresMarginReview?: boolean; result?: { belowTargetMargin?: boolean } } | undefined;
-    if (snapshot?.requiresMarginReview || snapshot?.result?.belowTargetMargin) {
-      return { ok: false, message: "This quote is below the target contribution margin. Review and correct the price before issuing it." };
+    if (!latest[0]) return { ok: false, message: "This quote has no saved pricing version. Rebuild or restore the draft before issuing." };
+
+    const saved = latest[0].snapshot && typeof latest[0].snapshot === "object" && !Array.isArray(latest[0].snapshot)
+      ? latest[0].snapshot as Record<string, unknown>
+      : {};
+    const result = saved.result && typeof saved.result === "object" && !Array.isArray(saved.result)
+      ? saved.result as Record<string, unknown>
+      : {};
+    const actual = result.actual && typeof result.actual === "object" && !Array.isArray(result.actual)
+      ? result.actual as Record<string, unknown>
+      : {};
+    const contribution = Number(actual.contribution);
+    const belowTarget = Boolean(saved.requiresMarginReview || result.belowTargetMargin);
+    if (!Number.isFinite(contribution)) {
+      return { ok: false, message: "The saved version does not contain a verifiable contribution calculation. Recalculate the quote before issuing." };
     }
+    if ((belowTarget || contribution <= 0) && approvalReason.length < 10) {
+      return { ok: false, message: "Enter a meaningful commercial justification of at least 10 characters before approving a below-target quotation." };
+    }
+
+    const lossMaking = Number.isFinite(contribution) && contribution <= 0;
+    if (lossMaking) {
+      const ownerSecret = process.env.CHARTER_OWNER_APPROVAL_PASSWORD?.trim();
+      if (!ownerSecret) {
+        return { ok: false, message: "This quote is loss-making after payment fees. Configure CHARTER_OWNER_APPROVAL_PASSWORD in Vercel before an owner-approved exception can be issued." };
+      }
+      const expected = Buffer.from(ownerSecret, "utf8");
+      const supplied = Buffer.from(ownerApprovalPassword, "utf8");
+      if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+        return { ok: false, message: "Owner approval is required for a loss-making quotation. The owner approval credential was not accepted." };
+      }
+    }
+
     const token = randomBytes(12).toString("base64url");
     const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await db.update(charterQuotes).set({
-      publicToken: token,
-      status: "sent",
-      issuedAt: new Date(),
-      validUntil,
-      updatedAt: new Date(),
-    }).where(eq(charterQuotes.id, id));
+    const issuedAt = new Date();
+    await db.transaction(async (tx) => {
+      if (belowTarget || lossMaking) {
+        const approvalSnapshot = {
+          ...saved,
+          commercialApproval: {
+            type: lossMaking ? "owner-approved-loss" : "below-target-margin",
+            reason: approvalReason,
+            approvedBy: lossMaking ? "owner-credential" : "authorised-admin",
+            approvedAt: issuedAt.toISOString(),
+            contribution,
+            contributionMargin: Number(actual.contributionMargin),
+            targetContributionMargin: Number((saved.settings as Record<string, unknown> | undefined)?.targetContributionMargin ?? 0.25),
+          },
+        };
+        const nextVersion = latest[0].version + 1;
+        await tx.insert(charterQuoteVersions).values({
+          quoteId: id,
+          version: nextVersion,
+          status: "sent",
+          snapshot: approvalSnapshot,
+          total: quote.total,
+          changeReason: approvalReason,
+          actor: lossMaking ? "owner-approval" : "admin-approval",
+        });
+        await tx.update(charterQuotes).set({
+          currentVersion: nextVersion,
+          publicToken: token,
+          status: "sent",
+          issuedAt,
+          validUntil,
+          updatedAt: issuedAt,
+        }).where(eq(charterQuotes.id, id));
+      } else {
+        await tx.update(charterQuotes).set({
+          publicToken: token,
+          status: "sent",
+          issuedAt,
+          validUntil,
+          updatedAt: issuedAt,
+        }).where(eq(charterQuotes.id, id));
+      }
+    });
+
     revalidatePath("/admin/quotes/charter/drafts");
     revalidatePath(`/admin/quotes/charter/drafts/${id}`);
     // Use this deployment host for preview links so a token issued against a preview database

@@ -13,6 +13,7 @@ import {
   type SaveCharterDraftState,
 } from "@/lib/admin/charter-quote-actions";
 import type { ResolvedDestination, DestinationCandidate } from "@/lib/maps/charter-routing";
+import { PROVISIONAL_DRIVER_PAYOUT_PER_KM } from "@/lib/charter/defaults";
 
 type VehicleOption = { id: string; name: string; hasProfile: boolean };
 
@@ -91,9 +92,11 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
   const [state, action, pending] = React.useActionState<CharterPriceState, FormData>(priceCharterItineraryAction, null);
   const [savedDraft, saveAction, saving] = React.useActionState<SaveCharterDraftState, FormData>(saveCharterQuoteDraftAction, null);
   const [vehicleClassId, setVehicleClassId] = React.useState(vehicles.find((item) => item.hasProfile)?.id ?? "");
-  const [positioningKm, setPositioningKm] = React.useState("0");
+  const [pickupPositioningKm, setPickupPositioningKm] = React.useState("0");
+  const [postTripPositioningKm, setPostTripPositioningKm] = React.useState("0");
   const [localKm, setLocalKm] = React.useState("0");
   const [driverDays, setDriverDays] = React.useState("1");
+  const [vehicleHireDays, setVehicleHireDays] = React.useState("1");
 
   const serialisedStops = JSON.stringify(stops.filter((stop): stop is ResolvedDestination => Boolean(stop)));
   const updateStop = (index: number, stop: ResolvedDestination | null) => setStops((current) => current.map((item, i) => i === index ? stop : item));
@@ -172,16 +175,21 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             <label htmlFor="charter-vehicle" className="text-sm font-medium">Vehicle class</label>
             <select id="charter-vehicle" name="vehicleClassId" value={vehicleClassId} onChange={(event) => setVehicleClassId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
               {vehicles.map((vehicle) => {
-                const fallbackAvailable = /suv|4x4/i.test(vehicle.name);
+                const fallbackAvailable = /suv|4x4|quantum/i.test(vehicle.name);
                 const selectable = vehicle.hasProfile || fallbackAvailable;
                 return <option key={vehicle.id} value={vehicle.id} disabled={!selectable}>{vehicle.name}{selectable && !vehicle.hasProfile ? " — temporary costing fallback" : vehicle.hasProfile ? "" : " — cost profile required"}</option>;
               })}
             </select>
           </div>
           <div className="space-y-1">
-            <label htmlFor="positioningKm" className="text-sm font-medium">Empty positioning distance (km)</label>
-            <Input id="positioningKm" name="positioningKm" type="number" min="0" step="1" value={positioningKm} onChange={(event) => setPositioningKm(event.target.value)} />
-            <p className="text-xs text-muted-foreground">Only kilometres outside the customer route. Do not count the same distance twice.</p>
+            <label htmlFor="pickupPositioningKm" className="text-sm font-medium">Empty kilometres to customer pickup</label>
+            <Input id="pickupPositioningKm" name="pickupPositioningKm" type="number" min="0" step="1" value={pickupPositioningKm} onChange={(event) => setPickupPositioningKm(event.target.value)} />
+            <p className="text-xs text-muted-foreground">Distance from the vehicle's starting location to the first customer pickup.</p>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="postTripPositioningKm" className="text-sm font-medium">Empty kilometres after final drop-off</label>
+            <Input id="postTripPositioningKm" name="postTripPositioningKm" type="number" min="0" step="1" value={postTripPositioningKm} onChange={(event) => setPostTripPositioningKm(event.target.value)} />
+            <p className="text-xs text-muted-foreground">Return to base or travel empty to the next assignment. Enter 0 if the vehicle continues with a paying job.</p>
           </div>
           <div className="space-y-1">
             <label htmlFor="localKm" className="text-sm font-medium">Local excursions / driving (km)</label>
@@ -191,17 +199,18 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
 
         <div>
           <h3 className="text-sm font-semibold">Additional trip costs</h3>
-          <p className="mb-3 mt-1 text-xs text-muted-foreground">Enter the total days/nights and rate. Fuel and non-fuel vehicle running costs are calculated separately.</p>
+          <p className="mb-3 mt-1 text-xs text-muted-foreground">Vehicle hire is calculated from the reference class tariff. Driver payout is calculated on all driven kilometres; fuel and vehicle wear are calculated separately.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver days</label><Input id="driverDays" name="driverDays" type="number" min="1" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
-            <div className="space-y-1"><label htmlFor="driverDailyRate" className="text-xs font-medium">Driver cost per day (N$)</label><Input id="driverDailyRate" name="driverDailyRate" type="number" min="0" step="1" defaultValue="0" /></div>
+            <div className="space-y-1"><label htmlFor="vehicleHireDays" className="text-xs font-medium">Vehicle hire days</label><Input id="vehicleHireDays" name="vehicleHireDays" type="number" min="1" max="365" step="1" value={vehicleHireDays} onChange={(event) => setVehicleHireDays(event.target.value)} /><p className="text-xs text-muted-foreground">Used with the selected vehicle class daily hire tariff.</p></div>
+            <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver duty days (planning)</label><Input id="driverDays" name="driverDays" type="number" min="1" max="365" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
+            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={PROVISIONAL_DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Provisional planning rate. Applied to passenger, pickup and repositioning kilometres.</p></div>
             <div className="space-y-1"><label htmlFor="accommodationNights" className="text-xs font-medium">Driver accommodation nights</label><Input id="accommodationNights" name="accommodationNights" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="accommodationRate" className="text-xs font-medium">Accommodation per night (N$)</label><Input id="accommodationRate" name="accommodationRate" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="parkFees" className="text-xs font-medium">Park / permit fees (N$ total)</label><Input id="parkFees" name="parkFees" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="otherCosts" className="text-xs font-medium">Other supplier costs (N$ total)</label><Input id="otherCosts" name="otherCosts" type="number" min="0" step="1" defaultValue="0" /></div>
           </div>
         </div>
-        <Button type="submit" disabled={pending || stops.some((stop) => !stop) || !vehicles.some((vehicle) => vehicle.id === vehicleClassId && (vehicle.hasProfile || /suv|4x4/i.test(vehicle.name)))}>{pending ? "Calculating verified route…" : "Calculate charter cost and price"}</Button>
+        <Button type="submit" disabled={pending || stops.some((stop) => !stop) || !vehicles.some((vehicle) => vehicle.id === vehicleClassId && (vehicle.hasProfile || /suv|4x4|quantum/i.test(vehicle.name)))}>{pending ? "Calculating verified route…" : "Calculate charter cost and price"}</Button>
       </form>
 
       {state && !state.ok && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{state.message}</p>}
@@ -220,13 +229,18 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             <div className="flex justify-between gap-3 font-medium"><span>Contribution margin target met</span><span>{state.result.belowTargetMargin ? "No — review required" : "Yes"}</span></div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Vehicle running cost {formatNad(state.assumptions.benchmark.charterPerKm.toFixed(2))}/km
+            Vehicle fuel and wear cost {formatNad(state.assumptions.benchmark.charterPerKm.toFixed(2))}/km
             ({state.assumptions.litresPer100Km} L/100 km {state.assumptions.fuelType} at {formatNad(state.assumptions.fuelPricePerLitre.toFixed(2))}/L, plus {formatNad(state.assumptions.nonFuelRunningCostPerKm.toFixed(2))}/km wear).
             {" "}The public fares charge this class {formatNad(state.assumptions.benchmark.publicTarPerKm.toFixed(2))}/km on tar and {formatNad(state.assumptions.benchmark.publicGravelPerKm.toFixed(2))}/km on gravel.
           </p>
+          <p className="text-xs text-muted-foreground">
+            Vehicle hire: {formatNad(state.assumptions.vehicleHireDailyRate.toFixed(2))}/day × {state.assumptions.vehicleHireDays} day(s).
+            {state.assumptions.vehicleHireSupplierPackage ? " Supplier package; non-fuel wear is not added again." : " Daily hire is costed separately from fuel and driver payout."}
+          </p>
+          {state.assumptions.vehicleHireRateValidTo && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">The recorded Quantum supplier tariff is valid only through {state.assumptions.vehicleHireRateValidTo}. Reconfirm the rate with the supplier before issuing a quote for travel outside that validity period.</p>}
           {state.assumptions.source === "default" && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">No charter cost profile is saved for {state.vehicleName}, so this price uses figures derived from the public fare model. Save the real consumption, fuel price and wear under Admin → Pricing before relying on it.</p>}
           {state.assumptions.benchmark.belowPublic && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">This quote runs the vehicle for less per kilometre than a public transfer in the same class. Fuel and wear are under-recovered; check the profile under Admin → Pricing before sending.</p>}
-          {state.request.positioningKm === 0 && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">Empty positioning is 0 km. The driver&rsquo;s drive to the first stop and home after the last are not in this price unless the itinerary already starts and ends at base.</p>}
+          {state.request.pickupPositioningKm + state.request.postTripPositioningKm === 0 && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">Both empty positioning inputs are 0 km. The drive to the customer pickup and the empty return/repositioning after drop-off are not included unless the vehicle starts and finishes at its actual base.</p>}
           {state.result.belowTargetMargin && <p className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-900">This price is below the configured target margin. Do not send it without reviewing the economics.</p>}
           <p className="text-xs text-muted-foreground">Routing source: Mapbox. Retrieved {new Date(state.result.route.retrievedAt).toLocaleString()}. Saving creates a private draft and immutable version-1 cost/price snapshot. It does not approve, issue, or send the quote.</p>
           <form action={saveAction} className="space-y-3 border-t pt-4">

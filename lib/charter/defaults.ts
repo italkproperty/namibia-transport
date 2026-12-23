@@ -1,45 +1,35 @@
 import type { VehicleCostProfile } from "@/lib/pricing/cost-model";
 
 /**
- * What a charter costs to run per kilometre when no profile has been saved.
- *
- * ## Why this is derived and not typed
- *
- * The first fallback was a literal: 6.4 L/100 km, N$27 a litre, N$0 a
- * kilometre for everything that is not fuel. It priced Jen's six-stop
- * Sossusvlei–Etosha itinerary — 1,478 km in a Fortuner, much of it gravel —
- * at N$2,553 of fuel and nothing for tyres, servicing or depreciation. The
- * public fare model charges the same class N$5.32/km on tar and N$7.21/km on
- * gravel for fuel *and* wear together, so the charter was recovering about a
- * third of what the public pages assume the vehicle costs to move. The
- * operator saw N$2,553 and knew it was wrong before anyone traced why.
- *
- * So the default is now built from the public model's running cost for the
- * class: a realistic consumption for the vehicle sets the fuel share, and
- * whatever is left of the public per-kilometre figure is the wear share. A
- * charter can no longer run the vehicle for less than a transfer does, and
- * the figure the public pages are built on is the one the charter inherits.
- *
- * ## Consumption
- *
- * Blended figures for the roads these itineraries actually use. A Fortuner
- * 2.8 or Hilux double cab holds 8.5–9.5 L/100 km at highway speed on tar and
- * 11–13 on gravel and corrugation with a load; itineraries that leave the tar
- * — Sossusvlei, Damaraland, the Etosha interior — sit around 10.5. A sedan on
- * the same mix is near 8. These are operating assumptions, not measurements
- * from our own fleet, which is why the planner says so until a profile is
- * saved with the real numbers.
+ * Provisional charter reference assumptions. Fuel prices are the current
+ * operator-provided Namibia prices; consumption remains an estimate until
+ * measured against actual fleet fuel logs.
  */
-export const DEFAULT_FUEL_PRICE_PER_LITRE = 27;
+export const CHARTER_QUANTUM_CLASS_ID = "b6f2e4a2-5c21-4d6a-8a11-9a7f4d2b6101";
+
+export const DEFAULT_FUEL_PRICES = {
+  petrol: 26.57,
+  diesel: 29.95,
+} as const;
 
 type Consumption = { fuelType: "diesel" | "petrol"; litresPer100Km: number };
 
-const CONSUMPTION_BY_CLASS: Record<string, Consumption> = {
+/**
+ * Reference vehicles:
+ * - private-sedan: Volkswagen Polo Sedan (petrol), 8.0 L/100 km
+ * - suv-4x4: Toyota Fortuner class (diesel), 10.5 L/100 km
+ * - quantum-14: 14-seat Toyota Quantum (diesel), 12.0 L/100 km
+ *
+ * Consumption is a blended planning assumption, not a manufacturer claim or
+ * measured fleet result. Keep the profile visibly provisional until validated
+ * from actual odometer and fuel receipts.
+ */
+export const REFERENCE_VEHICLE_CONSUMPTION: Record<string, Consumption> = {
   "private-sedan": { fuelType: "petrol", litresPer100Km: 8 },
   "suv-4x4": { fuelType: "diesel", litresPer100Km: 10.5 },
+  "quantum-14": { fuelType: "diesel", litresPer100Km: 12 },
 };
 
-/** A class we have not named: assume a diesel people-carrier. */
 const CONSUMPTION_UNKNOWN: Consumption = { fuelType: "diesel", litresPer100Km: 12 };
 
 export type CharterRunningProfile = {
@@ -61,19 +51,20 @@ export function charterRunningCostPerKm(profile: CharterRunningProfile): number 
 export function defaultCharterProfile(
   vehicle: { slug: string; name: string },
   publicProfile: VehicleCostProfile,
-  fuelPricePerLitre = DEFAULT_FUEL_PRICE_PER_LITRE,
+  fuelPricePerLitre?: number,
 ): CharterRunningProfile {
   const consumption =
-    CONSUMPTION_BY_CLASS[vehicle.slug] ??
-    (/suv|4x4/i.test(vehicle.name) ? CONSUMPTION_BY_CLASS["suv-4x4"] : CONSUMPTION_UNKNOWN);
-  const fuelPerKm = (consumption.litresPer100Km / 100) * fuelPricePerLitre;
+    REFERENCE_VEHICLE_CONSUMPTION[vehicle.slug] ??
+    (/suv|4x4/i.test(vehicle.name) ? REFERENCE_VEHICLE_CONSUMPTION["suv-4x4"] : CONSUMPTION_UNKNOWN);
+  const resolvedFuelPrice = fuelPricePerLitre ?? DEFAULT_FUEL_PRICES[consumption.fuelType];
+  const fuelPerKm = (consumption.litresPer100Km / 100) * resolvedFuelPrice;
   // The tar figure is the floor: a charter never knows how much of its route
   // is gravel, and the benchmark below shows the operator both numbers.
   const wear = Math.max(0, publicProfile.runningCost.tar - fuelPerKm);
   return {
     fuelType: consumption.fuelType,
     litresPer100Km: consumption.litresPer100Km,
-    fuelPricePerLitre,
+    fuelPricePerLitre: resolvedFuelPrice,
     nonFuelRunningCostPerKm: round2(wear),
   };
 }
@@ -100,4 +91,78 @@ export function benchmarkRunningCost(
     publicGravelPerKm: round2(publicProfile.runningCost.gravel),
     belowPublic: charterPerKm + 0.005 < publicTarPerKm,
   };
+}
+
+/**
+ * Operator-provided reference hire costs. These are cost inputs, not public
+ * customer fares. Quantum supplier prices are the zero-excess tariff supplied
+ * by the operator; re-confirm the supplier quote after its stated validity.
+ */
+export type CharterVehicleHireProfile = {
+  rate1To7Days: number;
+  rate8PlusDays: number;
+  currency: "NAD";
+  supplierPackage: boolean;
+  includesVat: boolean;
+  unlimitedMileage: boolean;
+  excess: number;
+  rateValidFrom?: string;
+  rateValidTo?: string;
+};
+
+export const CHARTER_VEHICLE_HIRE_PROFILES: Record<string, CharterVehicleHireProfile> = {
+  "private-sedan": {
+    rate1To7Days: 950,
+    rate8PlusDays: 950,
+    currency: "NAD",
+    supplierPackage: false,
+    includesVat: false,
+    unlimitedMileage: false,
+    excess: 0,
+  },
+  "suv-4x4": {
+    rate1To7Days: 1700,
+    rate8PlusDays: 1700,
+    currency: "NAD",
+    supplierPackage: false,
+    includesVat: false,
+    unlimitedMileage: false,
+    excess: 0,
+  },
+  "quantum-14": {
+    rate1To7Days: 3206.5,
+    rate8PlusDays: 3091,
+    currency: "NAD",
+    supplierPackage: true,
+    includesVat: true,
+    unlimitedMileage: true,
+    excess: 0,
+    rateValidFrom: "2026-12-23",
+    rateValidTo: "2026-12-31",
+  },
+};
+
+export const PROVISIONAL_DRIVER_PAYOUT_PER_KM = 1.5;
+
+/** Returns the class-specific daily hire rate for the requested duration. */
+export function charterVehicleHireRate(
+  vehicle: { slug: string; name: string },
+  hireDays: number,
+): { dailyRate: number; total: number; profile: CharterVehicleHireProfile } | null {
+  if (!Number.isFinite(hireDays) || hireDays <= 0 || hireDays > 365) {
+    throw new Error("Vehicle hire days must be between 1 and 365.");
+  }
+  const key = CHARTER_VEHICLE_HIRE_PROFILES[vehicle.slug]
+    ? vehicle.slug
+    : /quantum/i.test(vehicle.name)
+      ? "quantum-14"
+      : /suv|4x4|fortuner/i.test(vehicle.name)
+        ? "suv-4x4"
+        : /polo|sedan|private car/i.test(vehicle.name)
+          ? "private-sedan"
+          : null;
+  if (!key) return null;
+  const profile = CHARTER_VEHICLE_HIRE_PROFILES[key];
+  const dailyRate = hireDays >= 8 ? profile.rate8PlusDays : profile.rate1To7Days;
+  return { dailyRate, total: round2(dailyRate * hireDays), profile };
 }
