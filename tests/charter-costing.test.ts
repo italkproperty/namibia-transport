@@ -154,6 +154,12 @@ assert.throws(
   assert.equal(quantumLong?.dailyRate, 3091);
   assert.equal(quantumLong?.total, 24728);
 
+  const cruiser = charterVehicleHireRate({ slug: "land-cruiser-4x4", name: "Toyota Land Cruiser 4x4" }, 9);
+  assert.equal(cruiser?.dailyRate, 3000);
+  assert.equal(cruiser?.total, 27000);
+  // By name too, and never mistaken for the SUV it also resembles.
+  assert.equal(charterVehicleHireRate({ slug: "other", name: "Land Cruiser 79" }, 1)?.dailyRate, 3000);
+
   assert.equal(charterVehicleHireRate({ slug: "unknown", name: "Unknown vehicle" }, 2), null);
   assert.throws(
     () => charterVehicleHireRate({ slug: "private-sedan", name: "Private Car" }, 0),

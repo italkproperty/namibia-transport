@@ -106,7 +106,11 @@ check("and the luggage question is raised, not buried", group.notes.some((note) 
 // A photographic safari: nine days in September, 3 adults, a Land Cruiser.
 const safari = deriveCharterDefaults({ requestedStartDate: "2027-09-16", requestedEndDate: "2027-09-24", passengers: 3, vehiclePreference: "Toyota Land Cruiser 4x4 safari vehicle" });
 check("nine days, eight nights", safari.days === 9 && safari.nights === 8);
-check("a 4x4 request is the SUV whatever the head count", safari.vehicle === "suv");
+check("a Land Cruiser asked for by name is the Land Cruiser", safari.vehicle === "landcruiser", String(safari.vehicle));
+check(
+  "a plain 4x4 request is the SUV whatever the head count",
+  deriveCharterDefaults({ passengers: 2, vehiclePreference: "4x4" }).vehicle === "suv",
+);
 check("one traveller with no preference is a sedan", deriveCharterDefaults({ passengers: 1 }).vehicle === "sedan");
 check("four people is an SUV", deriveCharterDefaults({ passengers: 4 }).vehicle === "suv");
 check("more than fourteen says two vehicles", deriveCharterDefaults({ passengers: 20 }).notes.some((n) => /two vehicles/.test(n)));

@@ -415,8 +415,10 @@ a reason, a loss with a reason and a tick, and neither changes the recorded figu
 quote's customer price can be changed (`reviseCharterQuotePriceAction`); that appends a
 version, returns a sent quote to draft and withdraws its link so the new price passes the
 same check. `tests/charter-approval.test.ts`. Still in code, not admin-editable: hire rates,
-fuel defaults and the driver per-km rate. The Quantum is a charter-only, inactive vehicle
-class and needs the last block of `db/manual/RUN-ME.sql`.
+fuel defaults and the driver per-km rate. The Quantum and the Land Cruiser (N$3,000 a day,
+the operator's assumption, not a supplier tariff; 15 L/100 km) are charter-only, inactive
+vehicle classes listed in `CHARTER_ONLY_CLASS_SLUGS`; each needs its row from the bottom of
+`db/manual/RUN-ME.sql`.
 
 **Charter planner speed, 24 December 2026.** After the AI reads an enquiry, the planner
 looks every stop up at once (`resolveCharterStopsAction`) and settles the ones that are not

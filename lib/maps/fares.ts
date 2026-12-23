@@ -1,11 +1,12 @@
 import "server-only";
 
 import { cache } from "react";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { getDb, isDatabaseConfigured } from "@/db";
 import { READ_DEADLINE_MS, withDeadline } from "@/lib/deadline";
 import { pricingRules, routes, vehicleClasses } from "@/db/schema";
+import { CHARTER_ONLY_CLASS_SLUGS } from "@/lib/charter/defaults";
 import {
   CATALOG_ROUTES,
   CATALOG_ROUTES_BY_SLUG,
@@ -267,20 +268,24 @@ export async function listCharterVehicleClasses(): Promise<VehicleClassView[]> {
   const activeClasses = await listVehicleClasses();
   if (!isDatabaseConfigured()) return activeClasses;
   try {
-    const [quantum] = await withDeadline("charter Quantum class", READ_DEADLINE_MS, () =>
-      getDb().select().from(vehicleClasses).where(eq(vehicleClasses.slug, "quantum-14")).limit(1),
+    const rows = await withDeadline("charter-only vehicle classes", READ_DEADLINE_MS, () =>
+      getDb()
+        .select()
+        .from(vehicleClasses)
+        .where(inArray(vehicleClasses.slug, [...CHARTER_ONLY_CLASS_SLUGS]))
+        .orderBy(asc(vehicleClasses.sortOrder)),
     );
-    if (!quantum) return activeClasses;
-    const quantumView: VehicleClassView = {
-      id: quantum.id,
-      slug: quantum.slug,
-      name: quantum.name,
-      description: quantum.description,
-      capacity: quantum.capacity,
-      luggageCapacity: quantum.luggageCapacity,
-      priceMultiplier: quantum.priceMultiplier,
-    };
-    return [...activeClasses.filter((item) => item.slug !== quantum.slug), quantumView];
+    const charterOnly: VehicleClassView[] = rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      capacity: row.capacity,
+      luggageCapacity: row.luggageCapacity,
+      priceMultiplier: row.priceMultiplier,
+    }));
+    const slugs = new Set(charterOnly.map((item) => item.slug));
+    return [...activeClasses.filter((item) => !slugs.has(item.slug)), ...charterOnly];
   } catch {
     return activeClasses;
   }

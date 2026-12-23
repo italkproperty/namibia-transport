@@ -44,6 +44,11 @@ export const REFERENCE_VEHICLE_CONSUMPTION: Record<string, Consumption> = {
   "private-sedan": { fuelType: "petrol", litresPer100Km: 8.5 },
   "suv-4x4": { fuelType: "diesel", litresPer100Km: 11.5 },
   "quantum-14": { fuelType: "diesel", litresPer100Km: 14 },
+  // Toyota Land Cruiser 70-series safari vehicle (diesel). Heavy, upright and
+  // geared for the bush rather than the road: about 11 to 12 combined, 15 at
+  // 130 loaded. An estimate like the others, and the one most worth replacing
+  // with a measured figure.
+  "land-cruiser-4x4": { fuelType: "diesel", litresPer100Km: 15 },
 };
 
 const CONSUMPTION_UNKNOWN: Consumption = { fuelType: "diesel", litresPer100Km: 14 };
@@ -131,7 +136,22 @@ export type CharterVehicleHireProfile = {
   rateValidTo?: string;
 };
 
+/** Vehicle classes offered to the charter planner only, never on the public site. */
+export const CHARTER_ONLY_CLASS_SLUGS = ["quantum-14", "land-cruiser-4x4"] as const;
+
 export const CHARTER_VEHICLE_HIRE_PROFILES: Record<string, CharterVehicleHireProfile> = {
+  // N$3,000 a day is the operator's working assumption (24 December 2026),
+  // not a supplier's quoted tariff. Type the real rate on the quote when one
+  // is in hand.
+  "land-cruiser-4x4": {
+    rate1To7Days: 3000,
+    rate8PlusDays: 3000,
+    currency: "NAD",
+    supplierPackage: true,
+    includesVat: false,
+    unlimitedMileage: false,
+    excess: 0,
+  },
   "private-sedan": {
     rate1To7Days: 950,
     rate8PlusDays: 950,
@@ -180,6 +200,8 @@ export function charterVehicleHireRate(
   }
   const key = CHARTER_VEHICLE_HIRE_PROFILES[vehicle.slug]
     ? vehicle.slug
+    : /land ?cruiser/i.test(vehicle.name)
+      ? "land-cruiser-4x4"
     : /quantum/i.test(vehicle.name)
       ? "quantum-14"
       : /suv|4x4|fortuner/i.test(vehicle.name)

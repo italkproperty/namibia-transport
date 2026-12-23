@@ -176,8 +176,8 @@ export type CharterDefaults = {
   days: number | null;
   /** Nights the driver is away: one fewer than the days. */
   nights: number | null;
-  /** "sedan", "suv" or "minibus", from the party and what was asked for. */
-  vehicle: "sedan" | "suv" | "minibus" | null;
+  /** From the party and what was asked for. */
+  vehicle: "sedan" | "suv" | "landcruiser" | "minibus" | null;
   /** Something the operator must decide that the numbers cannot. */
   notes: string[];
 };
@@ -209,7 +209,9 @@ export function deriveCharterDefaults(intake: {
   const asked = intake.vehiclePreference ?? "";
   let vehicle: CharterDefaults["vehicle"] = null;
   if (Number.isFinite(party) && party > 5) vehicle = "minibus";
-  else if (/4x4|suv|land ?cruiser|safari|fortuner|off-?road/i.test(asked)) vehicle = "suv";
+  // Asked for by name, or described the way only it is: a safari vehicle.
+  else if (/land ?cruiser|safari vehicle|pop-?up|game ?viewer/i.test(asked)) vehicle = "landcruiser";
+  else if (/4x4|suv|safari|fortuner|off-?road/i.test(asked)) vehicle = "suv";
   else if (/minibus|quantum|seater|coach|bus/i.test(asked)) vehicle = "minibus";
   else if (Number.isFinite(party) && party > 3) vehicle = "suv";
   else if (Number.isFinite(party) && party >= 1) vehicle = "sedan";

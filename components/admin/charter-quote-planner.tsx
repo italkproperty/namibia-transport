@@ -180,8 +180,11 @@ export function CharterQuotePlanner({
       const wanted =
         derived.vehicle === "minibus"
           ? vehicles.find((item) => /quantum|minibus|seater/i.test(item.name))
+          : derived.vehicle === "landcruiser"
+            ? // The SUV if the Land Cruiser class has not been set up yet.
+              vehicles.find((item) => /land ?cruiser/i.test(item.name)) ?? vehicles.find((item) => /suv|4x4/i.test(item.name))
           : derived.vehicle === "suv"
-            ? vehicles.find((item) => /suv|4x4/i.test(item.name))
+            ? vehicles.find((item) => /suv|4x4/i.test(item.name) && !/land ?cruiser/i.test(item.name))
             : derived.vehicle === "sedan"
               ? vehicles.find((item) => /car|sedan/i.test(item.name))
               : undefined;
@@ -264,7 +267,7 @@ export function CharterQuotePlanner({
             <label htmlFor="charter-vehicle" className="text-sm font-medium">Vehicle class</label>
             <select id="charter-vehicle" name="vehicleClassId" value={vehicleClassId} onChange={(event) => setVehicleClassId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
               {vehicles.map((vehicle) => {
-                const fallbackAvailable = /suv|4x4|quantum/i.test(vehicle.name);
+                const fallbackAvailable = /suv|4x4|quantum|land ?cruiser|car|sedan/i.test(vehicle.name);
                 const selectable = vehicle.hasProfile || fallbackAvailable;
                 return <option key={vehicle.id} value={vehicle.id} disabled={!selectable}>{vehicle.name}{selectable && !vehicle.hasProfile ? " — temporary costing fallback" : vehicle.hasProfile ? "" : " — cost profile required"}</option>;
               })}
@@ -291,7 +294,7 @@ export function CharterQuotePlanner({
           <p className="mb-3 mt-1 text-xs text-muted-foreground">The car is costed as a daily hire, which covers its wear and maintenance, plus fuel on every kilometre driven. The driver is paid per kilometre and, if you set one, per day.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1"><label htmlFor="vehicleHireDays" className="text-xs font-medium">Vehicle hire days</label><Input id="vehicleHireDays" name="vehicleHireDays" type="number" min="1" max="365" step="1" value={vehicleHireDays} onChange={(event) => setVehicleHireDays(event.target.value)} /><p className="text-xs text-muted-foreground">Every day the car is out, including the days it fetches and returns.</p></div>
-            <div className="space-y-1"><label htmlFor="vehicleHireDailyRate" className="text-xs font-medium">Vehicle hire per day (N$)</label><Input id="vehicleHireDailyRate" name="vehicleHireDailyRate" type="number" min="0" step="0.5" placeholder="Reference rate for the class" /><p className="text-xs text-muted-foreground">Leave blank for the reference rate: Polo 950, SUV 1,700, Quantum 3,206.50. Type the figure you were actually quoted to use that.</p></div>
+            <div className="space-y-1"><label htmlFor="vehicleHireDailyRate" className="text-xs font-medium">Vehicle hire per day (N$)</label><Input id="vehicleHireDailyRate" name="vehicleHireDailyRate" type="number" min="0" step="0.5" placeholder="Reference rate for the class" /><p className="text-xs text-muted-foreground">Leave blank for the reference rate: Polo 950, SUV 1,700, Land Cruiser 3,000, Quantum 3,206.50. Type the figure you were actually quoted to use that.</p></div>
             <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver days</label><Input id="driverDays" name="driverDays" type="number" min="1" max="365" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
             <div className="space-y-1"><label htmlFor="driverDailyRate" className="text-xs font-medium">Driver pay per day (N$)</label><Input id="driverDailyRate" name="driverDailyRate" type="number" min="0" step="10" defaultValue="0" /><p className="text-xs text-muted-foreground">Drivers are paid per kilometre, so this stays at 0. Use it only for a trip where you have agreed a day rate as well.</p></div>
             <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Your standard rate. Paid on every kilometre driven: the trip, the run to fetch the customer and the run home.</p></div>
@@ -302,7 +305,7 @@ export function CharterQuotePlanner({
           </div>
         </div>
         <div className="space-y-1 rounded-lg border p-3"><label htmlFor="customerPrice" className="text-sm font-medium">Your price to the customer (N$)</label><Input id="customerPrice" name="customerPrice" type="number" min="0" step="50" placeholder="Leave blank to use the suggested price" /><p className="text-xs text-muted-foreground">The system suggests a price from the costs and your target margin. Type your own to quote that instead; the margin it earns is shown before you save.</p></div>
-        <Button type="submit" disabled={pending || stops.some((stop) => !stop) || !vehicles.some((vehicle) => vehicle.id === vehicleClassId && (vehicle.hasProfile || /suv|4x4|quantum/i.test(vehicle.name)))}>{pending ? "Calculating verified route…" : "Calculate charter cost and price"}</Button>
+        <Button type="submit" disabled={pending || stops.some((stop) => !stop) || !vehicles.some((vehicle) => vehicle.id === vehicleClassId && (vehicle.hasProfile || /suv|4x4|quantum|land ?cruiser|car|sedan/i.test(vehicle.name)))}>{pending ? "Calculating verified route…" : "Calculate charter cost and price"}</Button>
       </form>
 
       {state && !state.ok && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{state.message}</p>}

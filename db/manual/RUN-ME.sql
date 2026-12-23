@@ -519,3 +519,32 @@ ON CONFLICT ("slug") DO UPDATE SET
   "updated_at" = now();
 
 COMMIT;
+
+
+/* ---------------------------------------------------------------------------
+ * 24 December 2026 — the Land Cruiser, for charters only.
+ *
+ * A safari vehicle a client may ask for by name. Inactive, so it is offered in
+ * the charter planner and never on the public site. Capacity and luggage are
+ * placeholders to confirm against the actual vehicle hired.
+ * ------------------------------------------------------------------------- */
+
+INSERT INTO "vehicle_classes" (
+  "id", "slug", "name", "description", "capacity", "luggage_capacity",
+  "price_multiplier", "is_active", "sort_order"
+) VALUES (
+  'c7a3f5b3-6d32-4e7b-9b22-0b8a5e3c7202',
+  'land-cruiser-4x4',
+  'Toyota Land Cruiser 4x4',
+  'Safari Land Cruiser for bespoke charter quotations; seats and luggage must be confirmed per vehicle.',
+  6,
+  6,
+  1.00,
+  false,
+  91
+)
+ON CONFLICT ("slug") DO UPDATE SET
+  "name" = EXCLUDED."name",
+  "description" = EXCLUDED."description",
+  "updated_at" = now();
+
