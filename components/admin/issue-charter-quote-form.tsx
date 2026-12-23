@@ -42,24 +42,32 @@ export function IssueCharterQuoteForm({
           {state?.ok && <p role="status" className="text-xs text-muted-foreground">Issued until {new Date(state.validUntil).toLocaleString()}.</p>}
         </div>
       ) : (
-        <form action={action} className="space-y-3">
+        <form
+          // Submitted by hand: React clears a form after its action runs, so a
+          // refusal ("tick the box") used to wipe the reason just typed.
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            React.startTransition(() => action(data));
+          }}
+          className="space-y-3"
+        >
           <input type="hidden" name="quoteId" value={quoteId} />
           {requiresMarginReview && (
             <div className="rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">
-              <p className="font-medium">{lossMaking ? "Loss-making quotation: owner approval required" : "Below-target quotation: management exception required"}</p>
-              <p className="mt-1 text-xs">The calculated margin will remain visible in the internal record. This approval does not change or disguise the quote economics.</p>
-              <label className="mt-3 block text-xs font-medium" htmlFor="charter-approval-reason">Commercial justification (minimum 10 characters)</label>
+              <p className="font-medium">{lossMaking ? "This quote does not cover its recorded costs" : "This quote is below your target margin"}</p>
+              <p className="mt-1 text-xs">You can still send it. Your reason is saved with the quote, and the figures stay as calculated.</p>
+              <label className="mt-3 block text-xs font-medium" htmlFor="charter-approval-reason">Why you are sending it at this price</label>
               <textarea id="charter-approval-reason" name="approvalReason" required minLength={10} maxLength={500} rows={3} className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="Explain why this price is being accepted below target." />
               {lossMaking && (
-                <>
-                  <label className="mt-3 block text-xs font-medium" htmlFor="charter-owner-approval">Owner approval credential</label>
-                  <input id="charter-owner-approval" name="ownerApprovalPassword" type="password" autoComplete="off" required className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm" />
-                  <p className="mt-1 text-xs">This is checked on the server and is never saved in the quote record. It must be configured as CHARTER_OWNER_APPROVAL_PASSWORD in Vercel.</p>
-                </>
+                <label className="mt-3 flex items-start gap-2 text-xs font-medium">
+                  <input type="checkbox" name="acknowledgeLoss" required className="mt-0.5" />
+                  <span>I know this quote does not cover its recorded costs, and I am sending it anyway.</span>
+                </label>
               )}
             </div>
           )}
-          <Button type="submit" disabled={pending}>{pending ? "Issuing…" : requiresMarginReview ? "Approve exception and issue link" : "Approve and issue customer link"}</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Issuing…" : requiresMarginReview ? "Send it anyway and get the link" : "Approve and issue customer link"}</Button>
         </form>
       )}
       {state && !state.ok && <p role="alert" className="text-sm text-destructive">{state.message}</p>}

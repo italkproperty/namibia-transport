@@ -8,7 +8,12 @@ import { charterQuoteVersions, charterQuotes } from "@/db/schema";
 import { WRITE_DEADLINE_MS, withDeadline } from "@/lib/deadline";
 import { getAdminGateState } from "@/lib/admin/auth";
 import { benchmarkRunningCost, charterVehicleHireRate, defaultCharterProfile, type RunningCostBenchmark } from "@/lib/charter/defaults";
+import { approvalProblem, readQuoteEconomics, reviseSnapshotPrice } from "@/lib/charter/approval";
 import { priceCharterItinerary } from "@/lib/charter/itinerary-costing";
+import { charterCostItems, hireRateExpired } from "@/lib/charter/quote-costing";
+import { MapboxRouteProvider } from "@/lib/maps/mapbox";
+import { findNode } from "@/lib/network/nodes";
+import { DRIVER_BASE } from "@/lib/pricing/cost-model";
 import { getCharterCostSettings } from "@/lib/charter/settings";
 import { listCharterVehicleClasses } from "@/lib/maps";
 import { getPricingConfig, profileFor } from "@/lib/pricing/settings";
@@ -34,9 +39,16 @@ export type CharterDraftRequest = {
   pickupPositioningKm: number;
   postTripPositioningKm: number;
   localKm: number;
+  /** Where the two positioning figures came from. */
+  positioningSource: "measured" | "entered";
   vehicleHireDays: number;
+  /** Null to use the reference tariff for the class and duration. */
+  vehicleHireDailyRate: number | null;
   driverDays: number;
+  driverDailyRate: number;
   driverRatePerKm: number;
+  /** The operator's own price to the customer. Null to use the suggested one. */
+  customerPrice: number | null;
   accommodationNights: number;
   accommodationRate: number;
   parkFees: number;
@@ -54,6 +66,11 @@ export type CharterAssumptions = {
   vehicleHireDays: number;
   vehicleHireSupplierPackage: boolean;
   vehicleHireRateValidTo?: string;
+  /** True when the reference tariff's validity date has passed. */
+  vehicleHireRateExpired: boolean;
+  /** True when the operator typed a hire rate over the reference tariff. */
+  vehicleHireRateEntered: boolean;
+  positioningSource: "measured" | "entered";
   benchmark: RunningCostBenchmark;
 };
 
@@ -79,6 +96,39 @@ function readNumber(form: FormData, key: string, label: string, max = 100000): n
   const value = raw === "" ? 0 : Number(raw);
   if (!Number.isFinite(value) || value < 0 || value > max) throw new Error(`${label} must be between 0 and ${max}.`);
   return value;
+}
+
+/** A number the operator may leave blank. Null means "not given". */
+function readOptionalNumber(form: FormData, key: string, label: string, max = 100000): number | null {
+  const raw = String(form.get(key) ?? "").trim();
+  if (raw === "") return null;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > max) throw new Error(`${label} must be between 0 and ${max}.`);
+  return value;
+}
+
+/**
+ * The empty drive between the driver base and one end of the trip, by road.
+ *
+ * The operator asked for the run to fetch the customer and the run home to be
+ * costed properly. Typed by hand they were left at zero more often than not,
+ * and a quote that forgets them forgets hundreds of kilometres of fuel and
+ * driver pay. So a blank field is measured from Windhoek with the same
+ * Directions service that measures the trip itself.
+ */
+async function measureFromBase(point: { lat: number; lng: number }, direction: "to" | "from"): Promise<number> {
+  const base = findNode(DRIVER_BASE);
+  if (!base) throw new Error("The driver base is not configured.");
+  const origin = { lat: base.lat, lng: base.lng };
+  const leg = direction === "to"
+    ? await new MapboxRouteProvider().getLeg(origin, point)
+    : await new MapboxRouteProvider().getLeg(point, origin);
+  if (!leg || !Number.isFinite(leg.distanceKm) || leg.distanceKm < 0) {
+    throw new Error(
+      "The empty drive from Windhoek could not be measured. Type the pickup and return kilometres yourself and calculate again.",
+    );
+  }
+  return Math.round(leg.distanceKm);
 }
 
 function validateStops(value: unknown): ResolvedDestination[] {
@@ -131,7 +181,11 @@ async function calculateRequest(request: CharterDraftRequest) {
   if (!hire) {
     throw new Error("No vehicle hire cost is configured for this class. Add a verified daily hire rate before pricing.");
   }
-  const effectiveNonFuelRunningCostPerKm = hire.profile.supplierPackage ? 0 : profile.nonFuelRunningCostPerKm;
+  // The hire rate covers wear and maintenance (operator, 23 December 2026), so
+  // no per-kilometre wear is added while a hire rate is charged. Charging both
+  // counted the car twice. See lib/charter/quote-costing.ts.
+  const effectiveNonFuelRunningCostPerKm = 0;
+  const hireDailyRate = request.vehicleHireDailyRate ?? hire.dailyRate;
   const route = await routeCharterItinerary(request.stops);
   const positioningKm = request.pickupPositioningKm + request.postTripPositioningKm;
   const totalDrivenKm = route.totalDistanceKm + positioningKm + request.localKm;
@@ -141,17 +195,24 @@ async function calculateRequest(request: CharterDraftRequest) {
     localKm: request.localKm,
     fuel: { fuelType: profile.fuelType, litresPer100Km: profile.litresPer100Km, pricePerLitre: profile.fuelPricePerLitre },
     nonFuelRunningCostPerKm: effectiveNonFuelRunningCostPerKm,
-    items: [
-      { id: "vehicle-hire", label: "Vehicle hire", quantity: request.vehicleHireDays, unitCost: hire.dailyRate, unit: "day" },
-      { id: "driver-distance", label: "Driver distance payout", quantity: totalDrivenKm, unitCost: request.driverRatePerKm, unit: "km" },
-      { id: "accommodation", label: "Driver accommodation", quantity: request.accommodationNights, unitCost: request.accommodationRate, unit: "night" },
-      { id: "park-fees", label: "Park and permit fees", quantity: 1, unitCost: request.parkFees, unit: "trip" },
-      { id: "other-suppliers", label: "Other supplier costs", quantity: 1, unitCost: request.otherCosts, unit: "trip" },
-    ],
+    items: charterCostItems({
+      vehicleHireDays: request.vehicleHireDays,
+      vehicleHireDailyRate: hireDailyRate,
+      totalDrivenKm,
+      driverRatePerKm: request.driverRatePerKm,
+      driverDays: request.driverDays,
+      driverDailyRate: request.driverDailyRate,
+      accommodationNights: request.accommodationNights,
+      accommodationRate: request.accommodationRate,
+      parkFees: request.parkFees,
+      otherCosts: request.otherCosts,
+    }),
     targetContributionMargin: settings.targetContributionMargin,
     paymentFeeRate: settings.paymentFeeRate,
+    sellingPriceOverride: request.customerPrice ?? undefined,
   });
-  return { settings, vehicle, profile, profileSource, benchmark, hire, effectiveNonFuelRunningCostPerKm, route, result };
+  const hireUsed = { ...hire, dailyRate: hireDailyRate, total: Math.round(hireDailyRate * request.vehicleHireDays * 100) / 100 };
+  return { settings, vehicle, profile, profileSource, benchmark, hire: hireUsed, effectiveNonFuelRunningCostPerKm, route, result };
 }
 
 type SignedCalculationPayload = {
@@ -219,19 +280,32 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
   if (gate.state !== "signed-in") return { ok: false, message: "Sign in before calculating a charter quote." };
   try {
     const stops = validateStops(JSON.parse(String(form.get("stops") ?? "[]")));
+    const enteredPickup = readOptionalNumber(form, "pickupPositioningKm", "Empty kilometres to customer pickup");
+    const enteredReturn = readOptionalNumber(form, "postTripPositioningKm", "Empty kilometres after customer drop-off");
+    // Blank means "measure it". A typed zero means zero: the car is already
+    // there, or it goes on to another paying job.
+    const [pickupPositioningKm, postTripPositioningKm] = await Promise.all([
+      enteredPickup ?? measureFromBase(stops[0].coordinates, "to"),
+      enteredReturn ?? measureFromBase(stops[stops.length - 1].coordinates, "from"),
+    ]);
+    const customerPrice = readOptionalNumber(form, "customerPrice", "Your price to the customer", 10_000_000);
     const request: CharterDraftRequest = {
       stops,
       vehicleClassId: String(form.get("vehicleClassId") ?? ""),
-      pickupPositioningKm: readNumber(form, "pickupPositioningKm", "Empty kilometres to customer pickup", 100000),
-      postTripPositioningKm: readNumber(form, "postTripPositioningKm", "Empty kilometres after customer drop-off", 100000),
+      pickupPositioningKm,
+      postTripPositioningKm,
+      positioningSource: enteredPickup === null || enteredReturn === null ? "measured" : "entered",
       localKm: readNumber(form, "localKm", "Local excursion kilometres", 100000),
       vehicleHireDays: readNumber(form, "vehicleHireDays", "Vehicle hire days", 365),
+      vehicleHireDailyRate: readOptionalNumber(form, "vehicleHireDailyRate", "Vehicle hire per day"),
       driverDays: readNumber(form, "driverDays", "Driver days", 365),
+      driverDailyRate: readNumber(form, "driverDailyRate", "Driver pay per day"),
       driverRatePerKm: readNumber(form, "driverRatePerKm", "Driver payout per kilometre", 100),
       accommodationNights: readNumber(form, "accommodationNights", "Accommodation nights", 365),
       accommodationRate: readNumber(form, "accommodationRate", "Accommodation rate"),
       parkFees: readNumber(form, "parkFees", "Park and permit fees"),
       otherCosts: readNumber(form, "otherCosts", "Other supplier costs"),
+      customerPrice: customerPrice !== null && customerPrice > 0 ? customerPrice : null,
     };
     const calculated = await calculateRequest(request);
     const signedCalculation = signCalculation({ version: 1, issuedAt: Date.now(), request, calculated });
@@ -251,6 +325,11 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
         vehicleHireDays: request.vehicleHireDays,
         vehicleHireSupplierPackage: calculated.hire.profile.supplierPackage,
         vehicleHireRateValidTo: calculated.hire.profile.rateValidTo,
+        vehicleHireRateExpired:
+          request.vehicleHireDailyRate === null &&
+          hireRateExpired(calculated.hire.profile.rateValidTo, new Date()),
+        vehicleHireRateEntered: request.vehicleHireDailyRate !== null,
+        positioningSource: request.positioningSource,
         benchmark: calculated.benchmark,
       },
     };
@@ -401,7 +480,7 @@ export async function issueCharterQuoteAction(
     return { ok: false, message: "The quote reference is invalid." };
   }
   const approvalReason = String(form.get("approvalReason") ?? "").trim();
-  const ownerApprovalPassword = String(form.get("ownerApprovalPassword") ?? "");
+  const acknowledgedLoss = form.get("acknowledgeLoss") === "on";
   try {
     const db = getDb();
     const [quote] = await db.select().from(charterQuotes).where(eq(charterQuotes.id, id)).limit(1);
@@ -417,33 +496,15 @@ export async function issueCharterQuoteAction(
     const saved = latest[0].snapshot && typeof latest[0].snapshot === "object" && !Array.isArray(latest[0].snapshot)
       ? latest[0].snapshot as Record<string, unknown>
       : {};
-    const result = saved.result && typeof saved.result === "object" && !Array.isArray(saved.result)
-      ? saved.result as Record<string, unknown>
-      : {};
-    const actual = result.actual && typeof result.actual === "object" && !Array.isArray(result.actual)
-      ? result.actual as Record<string, unknown>
-      : {};
-    const contribution = Number(actual.contribution);
-    const belowTarget = Boolean(saved.requiresMarginReview || result.belowTargetMargin);
-    if (!Number.isFinite(contribution)) {
-      return { ok: false, message: "The saved version does not contain a verifiable contribution calculation. Recalculate the quote before issuing." };
+    const economics = readQuoteEconomics(saved);
+    if (!economics) {
+      return { ok: false, message: "This version has no price and cost to check. Set the customer price on this page to create a version that does, then issue it." };
     }
-    if ((belowTarget || contribution <= 0) && approvalReason.length < 10) {
-      return { ok: false, message: "Enter a meaningful commercial justification of at least 10 characters before approving a below-target quotation." };
-    }
-
-    const lossMaking = Number.isFinite(contribution) && contribution <= 0;
-    if (lossMaking) {
-      const ownerSecret = process.env.CHARTER_OWNER_APPROVAL_PASSWORD?.trim();
-      if (!ownerSecret) {
-        return { ok: false, message: "This quote is loss-making after payment fees. Configure CHARTER_OWNER_APPROVAL_PASSWORD in Vercel before an owner-approved exception can be issued." };
-      }
-      const expected = Buffer.from(ownerSecret, "utf8");
-      const supplied = Buffer.from(ownerApprovalPassword, "utf8");
-      if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
-        return { ok: false, message: "Owner approval is required for a loss-making quotation. The owner approval credential was not accepted." };
-      }
-    }
+    const problem = approvalProblem(economics.level, approvalReason, acknowledgedLoss);
+    if (problem) return { ok: false, message: problem };
+    const belowTarget = economics.level === "below-target";
+    const lossMaking = economics.level === "loss";
+    const contribution = economics.contribution;
 
     const token = randomBytes(12).toString("base64url");
     const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -453,13 +514,15 @@ export async function issueCharterQuoteAction(
         const approvalSnapshot = {
           ...saved,
           commercialApproval: {
-            type: lossMaking ? "owner-approved-loss" : "below-target-margin",
+            type: lossMaking ? "accepted-loss" : "below-target-margin",
             reason: approvalReason,
-            approvedBy: lossMaking ? "owner-credential" : "authorised-admin",
+            approvedBy: "signed-in operator",
+            acknowledgedLoss: lossMaking,
             approvedAt: issuedAt.toISOString(),
             contribution,
-            contributionMargin: Number(actual.contributionMargin),
-            targetContributionMargin: Number((saved.settings as Record<string, unknown> | undefined)?.targetContributionMargin ?? 0.25),
+            contributionMargin: economics.contributionMargin,
+            contributionWithoutCardFee: economics.contributionWithoutFee,
+            targetContributionMargin: economics.targetContributionMargin,
           },
         };
         const nextVersion = latest[0].version + 1;
@@ -470,7 +533,7 @@ export async function issueCharterQuoteAction(
           snapshot: approvalSnapshot,
           total: quote.total,
           changeReason: approvalReason,
-          actor: lossMaking ? "owner-approval" : "admin-approval",
+          actor: "admin-approval",
         });
         await tx.update(charterQuotes).set({
           currentVersion: nextVersion,
@@ -504,5 +567,106 @@ export async function issueCharterQuoteAction(
   } catch (error) {
     console.error("[charter-quote] issue failed", error);
     return { ok: false, message: "The quote could not be issued. No customer link was created; try again or check the server logs." };
+  }
+}
+
+export type ReviseCharterPriceState =
+  | { ok: true; version: number; total: string; level: "normal" | "below-target" | "loss" }
+  | { ok: false; message: string }
+  | null;
+
+/**
+ * Change the customer price on a saved charter quote.
+ *
+ * Until this existed a saved draft could be issued or rebuilt and nothing
+ * else: a price agreed on the phone meant starting again in the planner.
+ * This appends a version at the new price, with the margin recalculated from
+ * the costs already recorded, and leaves every earlier version as it was.
+ *
+ * Refused once money has arrived, because the price a customer paid is not
+ * ours to restate. A quote already sent goes back to a draft and its link is
+ * withdrawn: a new price has to pass the same check as any other before a
+ * customer can see it, and a live link would have let a below-cost price out
+ * without the reason that check asks for.
+ */
+export async function reviseCharterQuotePriceAction(
+  _previous: ReviseCharterPriceState,
+  form: FormData,
+): Promise<ReviseCharterPriceState> {
+  const gate = await getAdminGateState();
+  if (gate.state !== "signed-in") return { ok: false, message: "Sign in before changing a charter quote." };
+  if (!isDatabaseConfigured()) return { ok: false, message: "No database is configured on this deployment." };
+
+  const id = String(form.get("quoteId") ?? "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false, message: "The quote reference is invalid." };
+  }
+  const price = Number(String(form.get("customerPrice") ?? "").replace(/[\s,]/g, ""));
+  if (!Number.isFinite(price) || price <= 0 || price > 10_000_000) {
+    return { ok: false, message: "Enter the new customer price as an amount, like 52000." };
+  }
+  const reason = String(form.get("reason") ?? "").trim().slice(0, 500);
+  if (reason.length < 3) {
+    return { ok: false, message: "Say briefly why the price is changing, so the history makes sense later." };
+  }
+
+  try {
+    const db = getDb();
+    const saved = await withDeadline("revise charter price", WRITE_DEADLINE_MS, () =>
+      db.transaction(async (tx) => {
+        const [quote] = await tx.select().from(charterQuotes).where(eq(charterQuotes.id, id)).limit(1);
+        if (!quote) return { ok: false as const, message: "That quote no longer exists." };
+        if (quote.status !== "draft" && quote.status !== "sent") {
+          return { ok: false as const, message: `This quote is ${quote.status}, so its price can no longer be changed.` };
+        }
+        const [latest] = await tx.select().from(charterQuoteVersions)
+          .where(eq(charterQuoteVersions.quoteId, id))
+          .orderBy(desc(charterQuoteVersions.version)).limit(1);
+        if (!latest) return { ok: false as const, message: "This quote has no saved version to revise. Rebuild it in the planner." };
+
+        const revised = reviseSnapshotPrice(latest.snapshot, price, reason, new Date());
+        if (!revised) {
+          return { ok: false as const, message: "This quote was saved without its costs, so a new margin cannot be worked out. Rebuild it in the planner." };
+        }
+        const total = revised.economics.price.toFixed(2);
+        const version = latest.version + 1;
+        await tx.insert(charterQuoteVersions).values({
+          quoteId: id,
+          version,
+          status: "draft",
+          snapshot: revised.snapshot,
+          total,
+          changeReason: reason,
+          actor: "admin",
+        });
+        const pricing = quote.pricingSnapshot && typeof quote.pricingSnapshot === "object" && !Array.isArray(quote.pricingSnapshot)
+          ? quote.pricingSnapshot as Record<string, unknown>
+          : {};
+        await tx.update(charterQuotes).set({
+          total,
+          currentVersion: version,
+          status: "draft",
+          publicToken: null,
+          validUntil: null,
+          pricingSnapshot: {
+            ...pricing,
+            actual: {
+              paymentFee: revised.economics.paymentFee,
+              contribution: revised.economics.contribution,
+              contributionMargin: revised.economics.contributionMargin,
+            },
+          },
+          updatedAt: new Date(),
+        }).where(eq(charterQuotes.id, id));
+        return { ok: true as const, version, total, level: revised.economics.level };
+      }),
+    );
+    if (!saved.ok) return saved;
+    revalidatePath("/admin/quotes/charter/drafts");
+    revalidatePath(`/admin/quotes/charter/drafts/${id}`);
+    return saved;
+  } catch (error) {
+    console.error("[charter-quote] price revision failed", error);
+    return { ok: false, message: "The new price was not saved. Nothing changed; try again." };
   }
 }

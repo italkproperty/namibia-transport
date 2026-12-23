@@ -98,6 +98,11 @@ export function benchmarkRunningCost(
  * customer fares. Quantum supplier prices are the zero-excess tariff supplied
  * by the operator; re-confirm the supplier quote after its stated validity.
  */
+/**
+ * `supplierPackage` is true for all three: the operator confirmed on
+ * 23 December 2026 that the daily hire covers the car's wear and maintenance,
+ * so no per-kilometre wear is added on top of it.
+ */
 export type CharterVehicleHireProfile = {
   rate1To7Days: number;
   rate8PlusDays: number;
@@ -115,7 +120,7 @@ export const CHARTER_VEHICLE_HIRE_PROFILES: Record<string, CharterVehicleHirePro
     rate1To7Days: 950,
     rate8PlusDays: 950,
     currency: "NAD",
-    supplierPackage: false,
+    supplierPackage: true,
     includesVat: false,
     unlimitedMileage: false,
     excess: 0,
@@ -124,7 +129,7 @@ export const CHARTER_VEHICLE_HIRE_PROFILES: Record<string, CharterVehicleHirePro
     rate1To7Days: 1700,
     rate8PlusDays: 1700,
     currency: "NAD",
-    supplierPackage: false,
+    supplierPackage: true,
     includesVat: false,
     unlimitedMileage: false,
     excess: 0,

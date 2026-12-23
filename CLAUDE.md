@@ -403,6 +403,20 @@ answer "which queries found us". Fixing `MAIL_FROM`. The PayToday domain registr
 Rotating the database password and PayToday keys exposed in chat in an earlier session —
 still unconfirmed, and a leaked credential is either rotated or it is live.
 
+**Charter costing, 23 December 2026.** A charter is costed as: daily vehicle hire (Polo 950,
+SUV 1,700, Quantum 3,206.50 zero-excess, reference rates in `lib/charter/defaults.ts`,
+overridable per quote), fuel on every kilometre driven (petrol 26.57, diesel 29.95), driver
+pay per kilometre plus an optional day rate, and the typed extras. **The hire covers wear**
+(operator-confirmed), so no per-kilometre wear is added; charging both counted the car
+twice. Blank positioning fields are measured by road from Windhoek. A margin target is
+advice, not a lock: `lib/charter/approval.ts` gives three levels, below-target issues with
+a reason, a loss with a reason and a tick, and neither changes the recorded figures. A saved
+quote's customer price can be changed (`reviseCharterQuotePriceAction`); that appends a
+version, returns a sent quote to draft and withdraws its link so the new price passes the
+same check. `tests/charter-approval.test.ts`. Still in code, not admin-editable: hire rates,
+fuel defaults and the driver per-km rate. The Quantum is a charter-only, inactive vehicle
+class and needs the last block of `db/manual/RUN-ME.sql`.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the

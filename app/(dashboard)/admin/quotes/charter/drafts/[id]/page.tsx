@@ -10,6 +10,8 @@ import { READ_DEADLINE_MS, withDeadline } from "@/lib/deadline";
 import { formatDate } from "@/lib/format";
 import { formatNad } from "@/lib/money";
 import { IssueCharterQuoteForm } from "@/components/admin/issue-charter-quote-form";
+import { ReviseCharterPriceForm } from "@/components/admin/revise-charter-price-form";
+import { readQuoteEconomics } from "@/lib/charter/approval";
 import { CharterRouteMap } from "@/components/charter/charter-route-map";
 import { ConfirmCharterTransferButton } from "@/components/invoices/invoice-controls";
 import { invoiceLinkForCharter } from "@/lib/invoices/issue";
@@ -145,9 +147,11 @@ export default async function CharterQuoteDraftDetailPage({
   const profile = readObject(costSnapshot.vehicleCostProfile);
   const settings = readObject(pricingSnapshot.settings);
   const suggested = readObject(pricingSnapshot.suggested);
-  const actualContribution = Number(readObject(snapshot?.result?.actual).contribution);
-  const requiresMarginReview = Boolean(snapshot?.requiresMarginReview || snapshot?.result?.belowTargetMargin || (Number.isFinite(actualContribution) && actualContribution <= 0));
-  const lossMaking = Number.isFinite(actualContribution) && actualContribution <= 0;
+  // One reading of the saved version decides everything below: what the quote
+  // earns, and what issuing it will ask of the operator.
+  const economics = readQuoteEconomics(snapshot);
+  const requiresMarginReview = economics !== null && economics.level !== "normal";
+  const lossMaking = economics?.level === "loss";
   const rawCustomerBrief = snapshot?.customerBrief ?? itinerary.customerBrief;
   const customerBrief = rawCustomerBrief && typeof rawCustomerBrief === "object" && !Array.isArray(rawCustomerBrief)
     ? rawCustomerBrief as NonNullable<QuoteSnapshot["customerBrief"]>
@@ -206,7 +210,17 @@ export default async function CharterQuoteDraftDetailPage({
             <h2 className="font-semibold">Quote summary</h2>
             <p className="mt-2 text-2xl font-semibold tabular-nums">{formatNad(quote.total)}</p>
             <p className="text-xs text-muted-foreground">{quote.currency} · Version {quote.currentVersion}</p>
-            {snapshot?.requiresMarginReview && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">Below target contribution margin — review required before any future approval or issue.</p>}
+            {economics && (
+              <dl className="mt-3 space-y-1 text-sm">
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Recorded cost</dt><dd className="tabular-nums">{formatNad(economics.expectedCost.toFixed(2))}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Card fee ({(economics.paymentFeeRate * 100).toFixed(1)}%)</dt><dd className="tabular-nums">{formatNad(economics.paymentFee.toFixed(2))}</dd></div>
+                <div className="flex justify-between gap-3 font-medium"><dt>You keep, paid by card</dt><dd className="tabular-nums">{formatNad(economics.contribution.toFixed(2))} · {(economics.contributionMargin * 100).toFixed(1)}%</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">You keep, paid by bank transfer</dt><dd className="tabular-nums">{formatNad(economics.contributionWithoutFee.toFixed(2))}</dd></div>
+              </dl>
+            )}
+            {economics?.level === "below-target" && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">Below your target margin of {(economics.targetContributionMargin * 100).toFixed(0)}%. You can still issue it, with a reason.</p>}
+            {economics?.level === "loss" && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">On the recorded costs this quote loses money if paid by card. You can still issue it, with a reason and a confirmation. If the costs are wrong, rebuild the quote in the planner.</p>}
+            {!economics && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">This version was saved without a price and cost that can be checked. Set the customer price below to create a version that can be issued.</p>}
             <p className="mt-3 text-xs text-muted-foreground">{quote.status === "sent" ? "A customer quote link has been issued. This status does not confirm that the link was delivered by email or WhatsApp." : quote.status === "approved" ? "This quote has been approved but a customer link has not been issued." : "This is a private saved draft. It has not been approved or issued to the customer."}</p>
           </div>
         </section>
@@ -294,6 +308,17 @@ export default async function CharterQuoteDraftDetailPage({
           </div>
           {snapshot?.changeReason && <p className="mt-4 text-sm"><span className="text-muted-foreground">Internal note:</span> {snapshot.changeReason}</p>}
         </section>
+
+        {economics && (quote.status === "draft" || quote.status === "sent") && !paidPayment && (
+          <ReviseCharterPriceForm
+            quoteId={quote.id}
+            currentPrice={economics.price}
+            expectedCost={economics.expectedCost}
+            paymentFeeRate={economics.paymentFeeRate}
+            targetMargin={economics.targetContributionMargin}
+            wasSent={quote.status === "sent"}
+          />
+        )}
 
         <IssueCharterQuoteForm
           quoteId={quote.id}

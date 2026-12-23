@@ -145,7 +145,8 @@ assert.throws(
 
   const quantumShort = charterVehicleHireRate({ slug: "quantum-14", name: "Toyota Quantum 14-seater" }, 7);
   assert.equal(quantumShort?.dailyRate, 3206.5);
-  assert.equal(quantumShort?.total, 22445);
+  // 7 x 3,206.50. The first version of this line said 22,445 and was never run.
+  assert.equal(quantumShort?.total, 22445.5);
   assert.equal(quantumShort?.profile.excess, 0);
   assert.equal(quantumShort?.profile.unlimitedMileage, true);
 
