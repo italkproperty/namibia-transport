@@ -459,6 +459,19 @@ never added to the emailed figures. Needs the demand block at the bottom of
 the page with figures; whether each record matches its email has not been spot-checked.
 `tests/demand.test.ts`.
 
+**The operating surface, 24 December 2026.** `/admin/quotes` is now the hub: three doors
+(transfer or trip, charter, company account) and every open quote whichever tool wrote it
+(`lib/admin/quote-hub.ts`: unpaid trips grouped by `group_ref` with the whole trip's total,
+charter quotes, corporate quotations). The menu runs in the order of a day (Inbox, Quotes,
+Bookings, Calendar, Drivers), then set-up after a divider. `/admin/places` can measure
+every unpriced position from `docs/map-coordinates.json` at once
+(`lib/admin/place-bulk-actions.ts`): the drive from the nearest node is measured by
+Directions, rows whose drive agrees with the straight line are ticked, and the operator
+saves the ticked ones. The save takes slugs only and re-reads positions on the server. The
+demand record also keeps who asked (business or private, and the organisation), which
+needs two `ALTER TABLE` lines at the bottom of `db/manual/RUN-ME.sql`; older rows are read
+once more. The bulk measurement is untested against live Mapbox.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the

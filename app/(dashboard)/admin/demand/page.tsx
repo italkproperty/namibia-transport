@@ -78,7 +78,7 @@ export default async function DemandPage({
           <div className="border-warning/40 bg-warning/10 rounded-lg border p-4 text-sm">
             {data.needsMigration ? (
               <>
-                <p className="font-semibold">The demand table does not exist yet</p>
+                <p className="font-semibold">The demand table is missing or out of date</p>
                 <p className="mt-1">
                   Run the demand block at the bottom of <code>db/manual/RUN-ME.sql</code> in the
                   Supabase SQL editor, then reload.
@@ -197,6 +197,20 @@ function Half({
               heading="Country, from the email address only"
               rows={summary.countriesByEmail}
               note="A weaker sign: it says where the mailbox is registered. Shown apart from the phone figures."
+            />
+          )}
+          {summary.senderTypes.length > 0 && (
+            <Bars
+              heading="Who is asking"
+              rows={summary.senderTypes}
+              note={summary.senderTypeUnknown > 0 ? `${summary.senderTypeUnknown} could not be told apart.` : undefined}
+            />
+          )}
+          {summary.organisations.length > 0 && (
+            <Bars
+              heading="Businesses that asked"
+              rows={summary.organisations}
+              note="By the name in the email. One that asks repeatedly is an account worth a rate card."
             />
           )}
           <Bars heading="Kind of trip" rows={summary.tripKinds} />

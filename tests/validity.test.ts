@@ -147,8 +147,12 @@ async function main() {
   console.log("\nthe endpoint refuses what the page stopped offering");
 
   const db = getDb();
-  const suffix = randomUUID()
-    .slice(0, 6)
+  // Three references, each ending in its own letter. They were once one
+  // random suffix with its last character swapped for "7" and "9", so a
+  // suffix that already ended in 7 or 9 collided with itself and the suite
+  // failed about one run in eight, leaving its rows behind.
+  const stem = randomUUID()
+    .slice(0, 5)
     .toUpperCase()
     .replace(/[^ABCDEFGHJKLMNPQRTUVWXY2346789]/g, "4");
 
@@ -184,7 +188,7 @@ async function main() {
     return row;
   }
 
-  const gone = await seed(`NT-${suffix}`, days(-3), days(-10));
+  const gone = await seed(`NT-${stem}A`, days(-3), days(-10));
   const declared = await declareTransfer(gone.ref);
   check(
     "THE RULE: a quote for a date that has passed cannot be paid",
@@ -199,7 +203,7 @@ async function main() {
   check("and nothing is recorded against it", noRow === undefined);
 
   const old = await seed(
-    `NT-${suffix.slice(0, 5)}7`,
+    `NT-${stem}B`,
     days(120),
     days(-(QUOTE_VALID_DAYS + 5)),
   );
@@ -208,7 +212,7 @@ async function main() {
     "error" in (await declareTransfer(old.ref)),
   );
 
-  const live = await seed(`NT-${suffix.slice(0, 5)}9`, days(20), days(-2));
+  const live = await seed(`NT-${stem}C`, days(20), days(-2));
   check(
     "a current quote still can be",
     "ok" in (await declareTransfer(live.ref)),

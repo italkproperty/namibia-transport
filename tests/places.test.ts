@@ -8,6 +8,7 @@
  * exist, and a two-kilometre hop from a guest farm to the terminal sold for
  * less than the car costs to send.
  */
+import { measurementLooksRight, placeCandidates } from "@/lib/places/candidates";
 import { modelJourney, parseJourneySlug, withCuratedCeiling } from "@/lib/network/journey";
 import { findNode, PLACE_NODES, searchNodes } from "@/lib/network/nodes";
 import { resolvePlace } from "@/lib/network/place-resolution";
@@ -181,6 +182,26 @@ check(
   !placeSlug("Road to Nowhere Lodge").includes("-to-"),
   placeSlug("Road to Nowhere Lodge"),
 );
+
+{
+  console.log("\nadding many places at once");
+  const points = [
+    { name: "Hammerstein Rest Camp", lat: -24.83, lng: 16.17 },
+    { name: "Hammerstein Rest Camp", lat: -24.83, lng: 16.17 },
+    { name: "Windhoek", lat: -22.56, lng: 17.08 },
+    { name: "Somewhere In Angola", lat: -12.0, lng: 15.0 },
+  ];
+  const found = placeCandidates(points, []);
+  check("a real position that is not priced yet is a candidate", found.some((c) => c.name === "Hammerstein Rest Camp"));
+  check("listed once, however often the map names it", found.filter((c) => c.name === "Hammerstein Rest Camp").length === 1);
+  check("THE RULE: a town of the road model is never a candidate", !found.some((c) => c.slug === "windhoek"));
+  check("nor is a position outside Namibia", !found.some((c) => /angola/i.test(c.name)));
+  check("each carries the node its access road starts from", found.every((c) => c.anchor.slug.length > 0 && c.straightKm >= 0));
+  check("a place already verified is not offered again", placeCandidates(points, found.map((c) => c.slug)).length === 0);
+  check("a drive that agrees with the straight line can be accepted", measurementLooksRight(20, 31));
+  check("THE RULE: a drive far longer than the straight line is not ticked", !measurementLooksRight(10, 80));
+  check("and no road found is never accepted", !measurementLooksRight(10, null) && !measurementLooksRight(10, 0));
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

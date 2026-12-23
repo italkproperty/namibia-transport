@@ -16,6 +16,8 @@ import { formatNad } from "@/lib/money";
 import { nodesByRegion, REGION_LABELS, SEARCH_PLACES } from "@/lib/network/nodes";
 import { findRoad } from "@/lib/network/roads";
 import { modelCost } from "@/lib/pricing/cost-model";
+import { PlaceCandidates } from "@/components/admin/place-candidates";
+import { placeCandidates } from "@/lib/places/candidates";
 import { ensureVerifiedPlaces, listAllPlaces } from "@/lib/places/queries";
 
 export const metadata: Metadata = {
@@ -24,7 +26,7 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 /**
  * Lodges, guest farms and hotels, priced to the door.
@@ -90,6 +92,15 @@ export default async function PlacesPage() {
             priced from the last copy; reload to try again.
           </p>
         )}
+
+        <PlaceCandidates
+          waiting={
+            placeCandidates(
+              gpsReferenced as { name: string; lat: number; lng: number }[],
+              all.ok ? all.rows.map((row) => row.slug) : [],
+            ).length
+          }
+        />
 
         <PlaceForm anchors={anchors} suggestions={suggestions} />
 

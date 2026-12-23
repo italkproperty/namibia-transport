@@ -136,6 +136,20 @@ async function withDatabase() {
       new Set(rows.map((row) => row.scheduledAt.getTime())).size === 2,
     );
 
+    console.log("\nthe operator's list of quotes not paid yet");
+    {
+      const { listOpenTripQuotes } = await import("@/lib/admin/quote-hub");
+      const open = await listOpenTripQuotes(100);
+      const mine = open.ok ? open.rows.find((row) => row.ref === saved.groupRef) : undefined;
+      check("the trip is on it, once, under its group reference", Boolean(mine) && open.ok && open.rows.filter((row) => row.ref === saved.groupRef).length === 1);
+      check(
+        "THE RULE: with the whole trip's total, not one drive's",
+        Number(mine?.total).toFixed(2) === saved.total && mine?.legs === 2 && mine?.isGroup === true,
+        `${mine?.total} / ${mine?.legs}`,
+      );
+      check("and it names the first drive by time", typeof mine?.firstLeg === "string" && mine.firstLeg.includes(" → "));
+    }
+
     console.log("\na second press does not book it twice");
     const again = await saveTrip(trip);
     check(

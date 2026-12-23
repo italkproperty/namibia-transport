@@ -126,6 +126,33 @@ const row = (over: Partial<DemandRow>): DemandRow => ({
   check("months of travel are in calendar order", summary.travelMonths.map((m) => m.label).join(",") === "Jan,Aug");
   check("multi-day trips are told from transfers", count(summary.tripKinds, "Multi-day trip with a driver") === 1);
 }
+console.log("\nwho is asking");
+{
+  check(
+    "a business keeps its name, a traveller has none",
+    cleanFacts({ isEnquiry: true, senderType: "business", organisation: " Example Tours " })?.organisation === "Example Tours" &&
+      cleanFacts({ isEnquiry: true, senderType: "private", organisation: "Example Tours" })?.organisation === null,
+  );
+  check(
+    "THE RULE: an answer outside the list is unknown, never guessed as business",
+    cleanFacts({ isEnquiry: true, senderType: "probably a company" })?.senderType === "unknown",
+  );
+  const summary = summariseDemand(
+    [
+      row({ senderType: "business", organisation: "Example Tours" }),
+      row({ senderType: "business", organisation: "Example Tours" }),
+      row({ senderType: "private" }),
+      row({ senderType: "unknown" }),
+      row({}),
+    ],
+    30,
+  );
+  const count = (list: { label: string; count: number }[], label: string) => list.find((item) => item.label === label)?.count ?? 0;
+  check("businesses and travellers are counted apart", count(summary.senderTypes, "Companies, agencies and tour operators") === 2 && count(summary.senderTypes, "Travellers asking for themselves") === 1);
+  check("what could not be told apart is a stated gap", summary.senderTypeUnknown === 2);
+  check("a business that asks twice shows twice", count(summary.organisations, "Example Tours") === 2);
+}
+
 check("no enquiries is a summary of nothing, not a crash", summariseDemand([], 90).total === 0);
 
 console.log(`\n${passed} passed, ${failed} failed`);

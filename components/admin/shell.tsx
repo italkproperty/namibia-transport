@@ -1,3 +1,4 @@
+import * as React from "react";
 import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
@@ -7,18 +8,24 @@ import { Button } from "@/components/ui/button";
 import { adminSignOut } from "@/lib/admin/actions";
 import { getAdminGateState } from "@/lib/admin/auth";
 
+/**
+ * Daily work first, in the order a day runs: read the mail, quote, watch the
+ * bookings, schedule, assign. Then what is looked at weekly or set up once.
+ * `secondary` only draws a divider and a quieter label; every section is one
+ * tap away either way.
+ */
 const TABS = [
   { href: "/admin/inbox", label: "Inbox" },
-  { href: "/admin/bookings", label: "Bookings" },
-  { href: "/admin/drivers", label: "Drivers" },
-  { href: "/admin/calendar", label: "Calendar" },
   { href: "/admin/quotes", label: "Quotes" },
-  { href: "/admin/enquiries", label: "Enquiries" },
-  { href: "/admin/reviews", label: "Reviews" },
-  { href: "/admin/places", label: "Places" },
-  { href: "/admin/demand", label: "Demand" },
-  { href: "/admin/pricing", label: "Pricing" },
-  { href: "/admin/paytoday", label: "PayToday" },
+  { href: "/admin/bookings", label: "Bookings" },
+  { href: "/admin/calendar", label: "Calendar" },
+  { href: "/admin/drivers", label: "Drivers" },
+  { href: "/admin/demand", label: "Demand", secondary: true },
+  { href: "/admin/places", label: "Places", secondary: true },
+  { href: "/admin/pricing", label: "Pricing", secondary: true },
+  { href: "/admin/enquiries", label: "Company leads", secondary: true },
+  { href: "/admin/reviews", label: "Reviews", secondary: true },
+  { href: "/admin/paytoday", label: "PayToday", secondary: true },
 ] as const;
 
 /**
@@ -72,11 +79,13 @@ export async function AdminShell({
       }
       tabs={
         <nav aria-label="Sections" className="flex min-w-0 flex-1 gap-1 overflow-x-auto [&>a]:shrink-0 [&>a]:whitespace-nowrap">
-          {TABS.map((tab) => {
+          {TABS.map((tab, index) => {
             const isActive = tab.href === active;
+            const startsSetUp = "secondary" in tab && !("secondary" in TABS[index - 1]);
             return (
+              <React.Fragment key={tab.href}>
+              {startsSetUp && <span aria-hidden className="bg-border mx-1 w-px shrink-0 self-stretch" />}
               <Link
-                key={tab.href}
                 href={tab.href}
                 aria-current={isActive ? "page" : undefined}
                 className={[
@@ -88,6 +97,7 @@ export async function AdminShell({
               >
                 {tab.label}
               </Link>
+              </React.Fragment>
             );
           })}
         </nav>

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 
 import { getDb, isDatabaseConfigured } from "@/db";
 import { bookings, customers, demandRecords, inboxMessages, vehicleClasses } from "@/db/schema";
@@ -30,7 +30,13 @@ export async function recordPendingEnquiries(limit: number): Promise<RecordResul
   let pending: (typeof inboxMessages.$inferSelect)[];
   let waiting = 0;
   try {
-    const unread = and(isNull(demandRecords.id), ne(inboxMessages.kind, "other"), ne(inboxMessages.status, "ignored"));
+    // No record yet, or one read before "who is asking" existed: read it
+    // once more. A read always stores a sender type, so this cannot loop.
+    const unread = and(
+      or(isNull(demandRecords.id), isNull(demandRecords.senderType)),
+      ne(inboxMessages.kind, "other"),
+      ne(inboxMessages.status, "ignored"),
+    );
     pending = (
       await withDeadline("demand: pending", READ_DEADLINE_MS, () =>
         db
@@ -56,7 +62,7 @@ export async function recordPendingEnquiries(limit: number): Promise<RecordResul
       ok: false,
       needsMigration: isMissingSchema(error),
       message: isMissingSchema(error)
-        ? "The demand table does not exist yet. Run the demand block at the bottom of db/manual/RUN-ME.sql."
+        ? "The demand table is missing or out of date. Run the demand block at the bottom of db/manual/RUN-ME.sql."
         : "The database did not answer. Try again.",
     };
   }
@@ -73,25 +79,29 @@ export async function recordPendingEnquiries(limit: number): Promise<RecordResul
     const facts = result.facts;
     const guess = guessCountry(facts.phone, message.fromEmail);
     try {
+      const values = {
+        inboxMessageId: message.id,
+        receivedAt: message.receivedAt,
+        fromEmail: message.fromEmail,
+        isEnquiry: facts.isEnquiry,
+        customerName: facts.customerName ?? message.fromName,
+        phone: facts.phone,
+        country: guess?.country ?? null,
+        countryBasis: guess?.basis ?? null,
+        passengers: facts.passengers,
+        vehicleRequested: facts.vehicleRequested,
+        tripKind: facts.tripKind,
+        travelDate: facts.travelDate,
+        stops: facts.stops,
+        senderType: facts.senderType,
+        organisation: facts.organisation,
+      };
       await withDeadline("demand: store", WRITE_DEADLINE_MS, () =>
         db
           .insert(demandRecords)
-          .values({
-            inboxMessageId: message.id,
-            receivedAt: message.receivedAt,
-            fromEmail: message.fromEmail,
-            isEnquiry: facts.isEnquiry,
-            customerName: facts.customerName ?? message.fromName,
-            phone: facts.phone,
-            country: guess?.country ?? null,
-            countryBasis: guess?.basis ?? null,
-            passengers: facts.passengers,
-            vehicleRequested: facts.vehicleRequested,
-            tripKind: facts.tripKind,
-            travelDate: facts.travelDate,
-            stops: facts.stops,
-          })
-          .onConflictDoNothing({ target: demandRecords.inboxMessageId }),
+          .values(values)
+          // One record per message: a second read replaces the first.
+          .onConflictDoUpdate({ target: demandRecords.inboxMessageId, set: values }),
       );
       read += 1;
       if (facts.isEnquiry) enquiries += 1;
@@ -157,6 +167,8 @@ export async function loadDemand(days: number): Promise<DemandData> {
         tripKind: row.tripKind,
         travelDate: row.travelDate,
         stops: row.stops ?? [],
+        senderType: row.senderType,
+        organisation: row.organisation,
       })),
       sold: booked.map((row) => {
         const country = countryFromPhone(row.whatsapp);
@@ -171,6 +183,8 @@ export async function loadDemand(days: number): Promise<DemandData> {
           tripKind: "transfer",
           travelDate: row.scheduledAt ? row.scheduledAt.toISOString().slice(0, 10) : null,
           stops: [row.pickup, row.dropoff],
+          senderType: null,
+          organisation: null,
         };
       }),
     };

@@ -19,6 +19,9 @@ export type EnquiryFacts = {
   tripKind: "transfer" | "multi_day";
   travelDate: string | null;
   stops: string[];
+  /** A company, agency or tour operator asking for its clients or staff, or a traveller asking for themselves. */
+  senderType: "business" | "private" | "unknown";
+  organisation: string | null;
 };
 
 export type ExtractResult =
@@ -41,7 +44,9 @@ const SCHEMA = `{
   "vehicleRequested": "sedan"|"suv"|"4x4"|"minibus"|"bus"|null,  // only if they name a kind of vehicle
   "tripKind": "transfer"|"multi_day",  // multi_day if the driver stays with them over more than one day
   "travelDate": "YYYY-MM-DD"|null, // first day of travel
-  "stops": string[]                // every place in travel order, starting with the pickup, names only, as written
+  "stops": string[],               // every place in travel order, starting with the pickup, names only, as written
+  "senderType": "business"|"private"|"unknown",  // business: a company, travel agency, tour operator, concierge or organisation asking for clients, guests or staff; private: a traveller asking for themselves
+  "organisation": string|null      // the company or agency name, only if business and only as written (signature or text)
 }`;
 
 /** Validate what came back. Anything not in the expected shape becomes empty. */
@@ -74,6 +79,8 @@ export function cleanFacts(raw: unknown): EnquiryFacts | null {
     tripKind: value.tripKind === "multi_day" ? "multi_day" : "transfer",
     travelDate: date,
     stops,
+    senderType: value.senderType === "business" || value.senderType === "private" ? value.senderType : "unknown",
+    organisation: value.senderType === "business" ? text(value.organisation, 160) : null,
   };
 }
 

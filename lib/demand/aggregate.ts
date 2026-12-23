@@ -26,6 +26,8 @@ export type DemandRow = {
   tripKind: string | null;
   travelDate: string | null;
   stops: string[];
+  senderType?: string | null;
+  organisation?: string | null;
 };
 
 export type Count = { label: string; count: number; detail?: string };
@@ -47,6 +49,10 @@ export type DemandSummary = {
   tripKinds: Count[];
   travelMonths: Count[];
   weekly: Count[];
+  /** Businesses against private travellers, and the businesses by name. */
+  senderTypes: Count[];
+  senderTypeUnknown: number;
+  organisations: Count[];
 };
 
 export const GROUP_BUCKETS: { label: string; min: number; max: number }[] = [
@@ -98,6 +104,9 @@ export function summariseDemand(rows: DemandRow[], periodDays: number): DemandSu
   const months = new Map<string, number>();
   const weeks = new Map<string, number>();
   const senders = new Map<string, number>();
+  const senderTypes = new Map<string, number>();
+  const organisations = new Map<string, number>();
+  let senderTypeUnknown = 0;
   let countryUnknown = 0;
   let groupSizeUnknown = 0;
   let vehicleUnstated = 0;
@@ -117,6 +126,13 @@ export function summariseDemand(rows: DemandRow[], periodDays: number): DemandSu
     const vehicle = row.vehicleRequested ? VEHICLE_LABELS[row.vehicleRequested] : null;
     if (vehicle) tally(vehicles, vehicle);
     else vehicleUnstated += 1;
+
+    if (row.senderType === "business") {
+      tally(senderTypes, "Companies, agencies and tour operators");
+      const organisation = row.organisation?.trim();
+      if (organisation) tally(organisations, organisation);
+    } else if (row.senderType === "private") tally(senderTypes, "Travellers asking for themselves");
+    else senderTypeUnknown += 1;
 
     tally(kinds, row.tripKind === "multi_day" ? "Multi-day trip with a driver" : "Single transfer");
 
@@ -177,6 +193,9 @@ export function summariseDemand(rows: DemandRow[], periodDays: number): DemandSu
     vehicleUnstated,
     tripKinds: ranked(kinds),
     travelMonths: MONTHS.filter((m) => months.has(m)).map((m) => ({ label: m, count: months.get(m)! })),
+    senderTypes: ranked(senderTypes),
+    senderTypeUnknown,
+    organisations: ranked(organisations, 12),
     weekly: [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([label, count]) => ({ label, count })),
   };
 }

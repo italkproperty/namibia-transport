@@ -1210,6 +1210,9 @@ export const demandRecords = pgTable(
     tripKind: text("trip_kind"),
     travelDate: text("travel_date"),
     stops: jsonb("stops").$type<string[]>().notNull().default([]),
+    /** "business", "private" or "unknown". Null on a row read before this was asked: it is read again. */
+    senderType: text("sender_type"),
+    organisation: text("organisation"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

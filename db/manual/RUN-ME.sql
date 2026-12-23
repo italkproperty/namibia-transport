@@ -608,3 +608,7 @@ CREATE TABLE IF NOT EXISTS "demand_records" (
 CREATE UNIQUE INDEX IF NOT EXISTS "demand_records_message_key" ON "demand_records" ("inbox_message_id");
 CREATE INDEX IF NOT EXISTS "demand_records_received_idx" ON "demand_records" ("received_at" DESC);
 
+-- 24 December 2026: who is asking. A company, agency or tour operator, or a
+-- traveller for themselves. Rows read before this are read once more.
+ALTER TABLE "demand_records" ADD COLUMN IF NOT EXISTS "sender_type" text;
+ALTER TABLE "demand_records" ADD COLUMN IF NOT EXISTS "organisation" text;
