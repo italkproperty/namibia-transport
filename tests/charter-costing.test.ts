@@ -4,7 +4,7 @@ import {
   calculateCharterCost,
   suggestSellingPrice,
 } from "../lib/charter/costing";
-import { benchmarkRunningCost, charterRunningCostPerKm, defaultCharterProfile } from "../lib/charter/defaults";
+import { benchmarkRunningCost, charterRunningCostPerKm, charterVehicleHireRate, defaultCharterProfile } from "../lib/charter/defaults";
 import type { VehicleCostProfile } from "../lib/pricing/cost-model";
 
 const cost = calculateCharterCost({
@@ -131,6 +131,33 @@ assert.throws(
   });
   assert.ok(jen.fuelCost > 4000, `fuel for 1,478 km in a Fortuner is ${jen.fuelCost}, not two and a half thousand`);
   assert.ok(jen.fuelCost + jen.nonFuelRunningCost >= 1477.6 * 5.32 - 1);
+}
+
+// ---- class-specific vehicle hire inputs ----------------------------------
+{
+  const sedanHire = charterVehicleHireRate({ slug: "private-sedan", name: "Private Car" }, 3);
+  assert.equal(sedanHire?.dailyRate, 950);
+  assert.equal(sedanHire?.total, 2850);
+
+  const suvHire = charterVehicleHireRate({ slug: "suv-4x4", name: "SUV / 4x4" }, 7);
+  assert.equal(suvHire?.dailyRate, 1700);
+  assert.equal(suvHire?.total, 11900);
+
+  const quantumShort = charterVehicleHireRate({ slug: "quantum-14", name: "Toyota Quantum 14-seater" }, 7);
+  assert.equal(quantumShort?.dailyRate, 3206.5);
+  assert.equal(quantumShort?.total, 22445);
+  assert.equal(quantumShort?.profile.excess, 0);
+  assert.equal(quantumShort?.profile.unlimitedMileage, true);
+
+  const quantumLong = charterVehicleHireRate({ slug: "quantum-14", name: "Toyota Quantum 14-seater" }, 8);
+  assert.equal(quantumLong?.dailyRate, 3091);
+  assert.equal(quantumLong?.total, 24728);
+
+  assert.equal(charterVehicleHireRate({ slug: "unknown", name: "Unknown vehicle" }, 2), null);
+  assert.throws(
+    () => charterVehicleHireRate({ slug: "private-sedan", name: "Private Car" }, 0),
+    /between 1 and 365/,
+  );
 }
 
 console.log("Charter costing tests passed.");
