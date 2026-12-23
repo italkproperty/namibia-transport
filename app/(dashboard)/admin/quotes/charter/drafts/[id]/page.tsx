@@ -145,6 +145,9 @@ export default async function CharterQuoteDraftDetailPage({
   const profile = readObject(costSnapshot.vehicleCostProfile);
   const settings = readObject(pricingSnapshot.settings);
   const suggested = readObject(pricingSnapshot.suggested);
+  const actualContribution = Number(readObject(snapshot?.result?.actual).contribution);
+  const requiresMarginReview = Boolean(snapshot?.requiresMarginReview || snapshot?.result?.belowTargetMargin || (Number.isFinite(actualContribution) && actualContribution <= 0));
+  const lossMaking = Number.isFinite(actualContribution) && actualContribution <= 0;
   const rawCustomerBrief = snapshot?.customerBrief ?? itinerary.customerBrief;
   const customerBrief = rawCustomerBrief && typeof rawCustomerBrief === "object" && !Array.isArray(rawCustomerBrief)
     ? rawCustomerBrief as NonNullable<QuoteSnapshot["customerBrief"]>
@@ -295,6 +298,8 @@ export default async function CharterQuoteDraftDetailPage({
         <IssueCharterQuoteForm
           quoteId={quote.id}
           existingUrl={existingCustomerUrl}
+          requiresMarginReview={requiresMarginReview}
+          lossMaking={lossMaking}
         />
 
         <section className="rounded-xl border bg-card p-4">
