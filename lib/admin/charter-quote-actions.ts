@@ -414,11 +414,11 @@ export async function issueCharterQuoteAction(
       : {};
     const contribution = Number(actual.contribution);
     const belowTarget = Boolean(saved.requiresMarginReview || result.belowTargetMargin);
+    if (!Number.isFinite(contribution)) {
+      return { ok: false, message: "The saved version does not contain a verifiable contribution calculation. Recalculate the quote before issuing." };
+    }
     if ((belowTarget || contribution <= 0) && approvalReason.length < 10) {
       return { ok: false, message: "Enter a meaningful commercial justification of at least 10 characters before approving a below-target quotation." };
-    }
-    if (belowTarget && !Number.isFinite(contribution)) {
-      return { ok: false, message: "The saved version does not contain a verifiable contribution calculation. Recalculate the quote before issuing." };
     }
 
     const lossMaking = Number.isFinite(contribution) && contribution <= 0;
