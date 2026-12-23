@@ -13,6 +13,7 @@ import {
   type SaveCharterDraftState,
 } from "@/lib/admin/charter-quote-actions";
 import type { ResolvedDestination, DestinationCandidate } from "@/lib/maps/charter-routing";
+import { PROVISIONAL_DRIVER_PAYOUT_PER_KM } from "@/lib/charter/defaults";
 
 type VehicleOption = { id: string; name: string; hasProfile: boolean };
 
@@ -196,7 +197,7 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1"><label htmlFor="vehicleHireDays" className="text-xs font-medium">Vehicle hire days</label><Input id="vehicleHireDays" name="vehicleHireDays" type="number" min="1" max="365" step="1" value={vehicleHireDays} onChange={(event) => setVehicleHireDays(event.target.value)} /><p className="text-xs text-muted-foreground">Used with the selected vehicle class daily hire tariff.</p></div>
             <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver duty days</label><Input id="driverDays" name="driverDays" type="number" min="1" max="365" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
-            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue="1.50" /><p className="text-xs text-muted-foreground">Provisional planning rate. Applied to passenger, pickup and repositioning kilometres.</p></div>
+            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={PROVISIONAL_DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Provisional planning rate. Applied to passenger, pickup and repositioning kilometres.</p></div>
             <div className="space-y-1"><label htmlFor="accommodationNights" className="text-xs font-medium">Driver accommodation nights</label><Input id="accommodationNights" name="accommodationNights" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="accommodationRate" className="text-xs font-medium">Accommodation per night (N$)</label><Input id="accommodationRate" name="accommodationRate" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="parkFees" className="text-xs font-medium">Park / permit fees (N$ total)</label><Input id="parkFees" name="parkFees" type="number" min="0" step="1" defaultValue="0" /></div>
