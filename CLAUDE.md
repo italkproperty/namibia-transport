@@ -470,7 +470,9 @@ Directions, rows whose drive agrees with the straight line are ticked, and the o
 saves the ticked ones. The save takes slugs only and re-reads positions on the server. The
 demand record also keeps who asked (business or private, and the organisation), which
 needs two `ALTER TABLE` lines at the bottom of `db/manual/RUN-ME.sql`; older rows are read
-once more. The bulk measurement is untested against live Mapbox.
+once more. The operator confirmed on 24 December that the live bulk measurement returned
+a list of drives; whether the ticked rows were then saved and price correctly is not yet
+confirmed.
 
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
