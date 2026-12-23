@@ -96,7 +96,7 @@ function validateStops(value: unknown): ResolvedDestination[] {
 async function calculateRequest(request: CharterDraftRequest) {
   const [settings, classes, pricing] = await Promise.all([
     getCharterCostSettings(),
-    listVehicleClasses(),
+    listCharterVehicleClasses(),
     getPricingConfig(),
   ]);
   const vehicle = classes.find((item) => item.id === request.vehicleClassId);
