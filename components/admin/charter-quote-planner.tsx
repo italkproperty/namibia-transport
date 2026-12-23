@@ -94,6 +94,7 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
   const [positioningKm, setPositioningKm] = React.useState("0");
   const [localKm, setLocalKm] = React.useState("0");
   const [driverDays, setDriverDays] = React.useState("1");
+  const [vehicleHireDays, setVehicleHireDays] = React.useState("1");
 
   const serialisedStops = JSON.stringify(stops.filter((stop): stop is ResolvedDestination => Boolean(stop)));
   const updateStop = (index: number, stop: ResolvedDestination | null) => setStops((current) => current.map((item, i) => i === index ? stop : item));
@@ -191,10 +192,11 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
 
         <div>
           <h3 className="text-sm font-semibold">Additional trip costs</h3>
-          <p className="mb-3 mt-1 text-xs text-muted-foreground">Enter the total days/nights and rate. Fuel and non-fuel vehicle running costs are calculated separately.</p>
+          <p className="mb-3 mt-1 text-xs text-muted-foreground">Vehicle hire is calculated from the reference class tariff. Driver payout is calculated on all driven kilometres; fuel and vehicle wear are calculated separately.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver days</label><Input id="driverDays" name="driverDays" type="number" min="1" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
-            <div className="space-y-1"><label htmlFor="driverDailyRate" className="text-xs font-medium">Driver cost per day (N$)</label><Input id="driverDailyRate" name="driverDailyRate" type="number" min="0" step="1" defaultValue="0" /></div>
+            <div className="space-y-1"><label htmlFor="vehicleHireDays" className="text-xs font-medium">Vehicle hire days</label><Input id="vehicleHireDays" name="vehicleHireDays" type="number" min="1" max="365" step="1" value={vehicleHireDays} onChange={(event) => setVehicleHireDays(event.target.value)} /><p className="text-xs text-muted-foreground">Used with the selected vehicle class daily hire tariff.</p></div>
+            <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver duty days</label><Input id="driverDays" name="driverDays" type="number" min="1" max="365" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
+            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue="1.50" /><p className="text-xs text-muted-foreground">Provisional planning rate. Applied to passenger, pickup and repositioning kilometres.</p></div>
             <div className="space-y-1"><label htmlFor="accommodationNights" className="text-xs font-medium">Driver accommodation nights</label><Input id="accommodationNights" name="accommodationNights" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="accommodationRate" className="text-xs font-medium">Accommodation per night (N$)</label><Input id="accommodationRate" name="accommodationRate" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="parkFees" className="text-xs font-medium">Park / permit fees (N$ total)</label><Input id="parkFees" name="parkFees" type="number" min="0" step="1" defaultValue="0" /></div>
@@ -220,7 +222,7 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             <div className="flex justify-between gap-3 font-medium"><span>Contribution margin target met</span><span>{state.result.belowTargetMargin ? "No — review required" : "Yes"}</span></div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Vehicle running cost {formatNad(state.assumptions.benchmark.charterPerKm.toFixed(2))}/km
+            Vehicle fuel and wear cost {formatNad(state.assumptions.benchmark.charterPerKm.toFixed(2))}/km
             ({state.assumptions.litresPer100Km} L/100 km {state.assumptions.fuelType} at {formatNad(state.assumptions.fuelPricePerLitre.toFixed(2))}/L, plus {formatNad(state.assumptions.nonFuelRunningCostPerKm.toFixed(2))}/km wear).
             {" "}The public fares charge this class {formatNad(state.assumptions.benchmark.publicTarPerKm.toFixed(2))}/km on tar and {formatNad(state.assumptions.benchmark.publicGravelPerKm.toFixed(2))}/km on gravel.
           </p>
