@@ -442,8 +442,8 @@ shown first. "Quote a transfer" and "Plan a charter" open the quote tools with t
 loaded and read automatically. Nothing replies on its own. Needs the inbox block at the
 bottom of `db/manual/RUN-ME.sql` and `CRON_SECRET` set in Vercel. The operator confirmed
 on 23 December that the first live sync brought the mailbox's emails in, using the SMTP
-credentials already set. Not yet confirmed live: the five-minute cron, and the automatic
-read when an email is opened in a quote tool.
+credentials already set, and that an email opened in a quote tool is read automatically.
+Not yet confirmed live: the five-minute cron.
 
 **The demand record, 24 December 2026.** `/admin/demand` shows what travellers ask for:
 places, drives, group size, vehicle named, country, month of travel, enquiries per week.
@@ -455,7 +455,8 @@ model cannot place is listed as a candidate for `/admin/places`. Country comes f
 number in international form only (`lib/demand/phone-country.ts`); an email-domain country
 is a weaker sign and shown apart. "Quoted or booked" beside it is the bookings table and is
 never added to the emailed figures. Needs the demand block at the bottom of
-`db/manual/RUN-ME.sql`. The live model read is untested from the build environment.
+`db/manual/RUN-ME.sql`. The operator confirmed on 23 December that the live read filled
+the page with figures; whether each record matches its email has not been spot-checked.
 `tests/demand.test.ts`.
 
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
