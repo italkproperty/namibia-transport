@@ -5,6 +5,8 @@ import type { VehicleCostProfile } from "@/lib/pricing/cost-model";
  * operator-provided Namibia prices; consumption remains an estimate until
  * measured against actual fleet fuel logs.
  */
+export const CHARTER_QUANTUM_CLASS_ID = "b6f2e4a2-5c21-4d6a-8a11-9a7f4d2b6101";
+
 export const DEFAULT_FUEL_PRICES = {
   petrol: 26.57,
   diesel: 29.95,
