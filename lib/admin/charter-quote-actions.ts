@@ -50,6 +50,10 @@ export type CharterAssumptions = {
   litresPer100Km: number;
   fuelPricePerLitre: number;
   nonFuelRunningCostPerKm: number;
+  vehicleHireDailyRate: number;
+  vehicleHireDays: number;
+  vehicleHireSupplierPackage: boolean;
+  vehicleHireRateValidTo?: string;
   benchmark: RunningCostBenchmark;
 };
 
@@ -243,6 +247,10 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
         litresPer100Km: calculated.profile.litresPer100Km,
         fuelPricePerLitre: calculated.profile.fuelPricePerLitre,
         nonFuelRunningCostPerKm: calculated.effectiveNonFuelRunningCostPerKm,
+        vehicleHireDailyRate: calculated.hire.dailyRate,
+        vehicleHireDays: request.vehicleHireDays,
+        vehicleHireSupplierPackage: calculated.hire.profile.supplierPackage,
+        vehicleHireRateValidTo: calculated.hire.profile.rateValidTo,
         benchmark: calculated.benchmark,
       },
     };
