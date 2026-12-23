@@ -93,7 +93,7 @@ assert.throws(
   );
   assert.equal(sedan.fuelType, "petrol");
   assert.equal(sedan.fuelPricePerLitre, 26.57);
-  assert.equal(sedan.litresPer100Km, 8);
+  assert.equal(sedan.litresPer100Km, 8.5);
 
   const quantum = defaultCharterProfile(
     { slug: "quantum-14", name: "Toyota Quantum 14-seater" },
@@ -101,7 +101,7 @@ assert.throws(
   );
   assert.equal(quantum.fuelType, "diesel");
   assert.equal(quantum.fuelPricePerLitre, 29.95);
-  assert.equal(quantum.litresPer100Km, 12);
+  assert.equal(quantum.litresPer100Km, 14);
   // Wear is rounded to the cent, so the total can sit a cent above the public figure — never below.
   assert.ok(bench.charterPerKm >= 5.32 && bench.charterPerKm <= 5.33, `default recovers ${bench.charterPerKm}/km against 5.32`);
   assert.equal(bench.belowPublic, false);

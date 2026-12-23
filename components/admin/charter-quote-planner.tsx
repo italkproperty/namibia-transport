@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { formatNad } from "@/lib/money";
 import {
   priceCharterItineraryAction,
+  resolveCharterStopsAction,
   saveCharterQuoteDraftAction,
   searchCharterDestinationAction,
   type CharterPriceState,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/admin/charter-quote-actions";
 import type { ResolvedDestination, DestinationCandidate } from "@/lib/maps/charter-routing";
 import { DRIVER_PAYOUT_PER_KM } from "@/lib/charter/defaults";
+import { deriveCharterDefaults } from "@/lib/maps/charter-stop-matching";
 
 type VehicleOption = { id: string; name: string; hasProfile: boolean };
 
@@ -24,6 +26,7 @@ function DestinationField({
   onSelect,
   onRemove,
   canRemove,
+  suggested,
 }: {
   index: number;
   value: ResolvedDestination | null;
@@ -31,6 +34,8 @@ function DestinationField({
   onSelect: (value: ResolvedDestination | null) => void;
   onRemove: () => void;
   canRemove: boolean;
+  /** Matches already looked up for this stop, when it could not be settled. */
+  suggested?: DestinationCandidate[];
 }) {
   const [query, setQuery] = React.useState(value?.label ?? "");
   const [candidates, setCandidates] = React.useState<DestinationCandidate[]>([]);
@@ -38,6 +43,11 @@ function DestinationField({
   const [pending, startTransition] = React.useTransition();
 
   React.useEffect(() => setQuery(value?.label ?? initialQuery), [value?.label, initialQuery]);
+  // Offered, not chosen: the lookup found more than one plausible place.
+  React.useEffect(() => {
+    if (suggested && suggested.length > 0 && !value) setCandidates(suggested);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggested]);
 
   const search = () => {
     setError("");
@@ -81,7 +91,14 @@ function DestinationField({
   );
 }
 
-export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] }) {
+export function CharterQuotePlanner({
+  vehicles,
+  defaultAccommodationRate,
+}: {
+  vehicles: VehicleOption[];
+  /** What a driver's bed costs a night, from Admin → Pricing. */
+  defaultAccommodationRate: number;
+}) {
   const [stops, setStops] = React.useState<(ResolvedDestination | null)[]>([null, null]);
   const [stopQueries, setStopQueries] = React.useState<string[]>(["", ""]);
   const [customerName, setCustomerName] = React.useState("");
@@ -97,6 +114,10 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
   const [localKm, setLocalKm] = React.useState("0");
   const [driverDays, setDriverDays] = React.useState("1");
   const [vehicleHireDays, setVehicleHireDays] = React.useState("1");
+  const [accommodationNights, setAccommodationNights] = React.useState("0");
+  const [accommodationRate, setAccommodationRate] = React.useState(String(defaultAccommodationRate));
+  const [suggestions, setSuggestions] = React.useState<(DestinationCandidate[] | undefined)[]>([]);
+  const [lookup, setLookup] = React.useState<{ state: "idle" | "working" | "done"; settled: number; total: number; notes: string[] }>({ state: "idle", settled: 0, total: 0, notes: [] });
 
   const serialisedStops = JSON.stringify(stops.filter((stop): stop is ResolvedDestination => Boolean(stop)));
   const updateStop = (index: number, stop: ResolvedDestination | null) => setStops((current) => current.map((item, i) => i === index ? stop : item));
@@ -110,7 +131,11 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
       const labels: string[] = [];
       const addLabel = (value: unknown) => {
         const label = typeof value === "string" ? value.trim().replace(/[.;,]+$/, "") : "";
-        if (label && !labels.some((existing) => existing.toLowerCase() === label.toLowerCase())) labels.push(label);
+        // Only a repeat of the stop just before is dropped. Removing every
+        // repeat lost the return legs: a trip that comes back to Windhoek and
+        // then goes to the airport was routed as if it ended at its last new
+        // place, and priced several hundred kilometres short.
+        if (label && labels[labels.length - 1]?.toLowerCase() !== label.toLowerCase()) labels.push(label);
       };
       // Accommodation names often live in the itinerary's Reservations/details
       // text, not in the town-level from/to fields. Prefer the named property
@@ -138,14 +163,69 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
       setCustomerName(String(intake.customerName || intake.organisation || ""));
       setCustomerEmail(String(intake.email || ""));
       setCustomerWhatsapp(String(intake.whatsapp || ""));
-      const requestedVehicle = String(intake.vehiclePreference || "");
-      if (/suv|4x4|land cruiser|safari vehicle/i.test(requestedVehicle)) {
-        const suv = vehicles.find((item) => /suv|4x4/i.test(item.name));
-        if (suv) setVehicleClassId(suv.id);
+      // Everything the itinerary settles on its own, so nobody types it: the
+      // days the car and driver are out, the nights the driver sleeps away,
+      // and the vehicle the party needs.
+      const derived = deriveCharterDefaults({
+        requestedStartDate: typeof intake.requestedStartDate === "string" ? intake.requestedStartDate : null,
+        requestedEndDate: typeof intake.requestedEndDate === "string" ? intake.requestedEndDate : null,
+        passengers: typeof intake.passengers === "number" ? intake.passengers : null,
+        vehiclePreference: typeof intake.vehiclePreference === "string" ? intake.vehiclePreference : null,
+      });
+      if (derived.days !== null) {
+        setDriverDays(String(derived.days));
+        setVehicleHireDays(String(derived.days));
       }
-      const start = typeof intake.requestedStartDate === "string" ? Date.parse(intake.requestedStartDate + "T00:00:00Z") : NaN;
-      const end = typeof intake.requestedEndDate === "string" ? Date.parse(intake.requestedEndDate + "T00:00:00Z") : NaN;
-      if (Number.isFinite(start) && Number.isFinite(end) && end >= start) setDriverDays(String(Math.floor((end - start) / 86400000) + 1));
+      if (derived.nights !== null) setAccommodationNights(String(derived.nights));
+      const wanted =
+        derived.vehicle === "minibus"
+          ? vehicles.find((item) => /quantum|minibus|seater/i.test(item.name))
+          : derived.vehicle === "suv"
+            ? vehicles.find((item) => /suv|4x4/i.test(item.name))
+            : derived.vehicle === "sedan"
+              ? vehicles.find((item) => /car|sedan/i.test(item.name))
+              : undefined;
+      if (wanted) setVehicleClassId(wanted.id);
+      const notes = [...derived.notes];
+      if (derived.vehicle === "minibus" && !wanted) {
+        notes.push("This party needs a minibus and none is set up as a vehicle class. Run the Quantum block of the SQL migration.");
+      }
+
+      // Look every stop up at once and settle the ones that are not a
+      // decision, instead of leaving a Search button to press on each.
+      const toResolve = usableLabels.length >= 2 ? usableLabels : [];
+      setSuggestions([]);
+      setLookup({ state: toResolve.length ? "working" : "idle", settled: 0, total: toResolve.length, notes });
+      if (toResolve.length) {
+        resolveCharterStopsAction(toResolve).then(
+          (result) => {
+            if (!result.ok) {
+              setLookup({ state: "done", settled: 0, total: toResolve.length, notes: [...notes, result.message] });
+              return;
+            }
+            const settled = result.stops.map((stop) => {
+              const candidate = stop.chosen === null ? null : stop.candidates[stop.chosen];
+              return candidate
+                ? {
+                    label: candidate.fullAddress ? `${candidate.name}, ${candidate.fullAddress}` : candidate.name,
+                    coordinates: candidate.coordinates,
+                    source: candidate.source,
+                    providerId: candidate.id,
+                  } satisfies ResolvedDestination
+                : null;
+            });
+            setStops(settled);
+            setSuggestions(result.stops.map((stop, index) => (settled[index] ? undefined : stop.candidates)));
+            setLookup({
+              state: "done",
+              settled: settled.filter(Boolean).length,
+              total: toResolve.length,
+              notes,
+            });
+          },
+          () => setLookup({ state: "done", settled: 0, total: toResolve.length, notes: [...notes, "The stops could not be looked up. Search each one below."] }),
+        );
+      }
       setChangeReason("Prepared from AI intake. Confirm dates, route, inclusions and price against the original conversation.");
       setAiBrief(intake);
       document.getElementById("charter-quote-planner")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -161,11 +241,20 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
         <p className="mt-1 text-sm text-muted-foreground">Use actual lodges, camps, gates and addresses. Select each Mapbox match before pricing; this planner does not use town-centre approximations or alter public transfer fares.</p>
       </div>
 
+      {lookup.state === "working" && <p role="status" className="rounded-md border p-3 text-sm">Looking up {lookup.total} stops…</p>}
+      {lookup.state === "done" && (
+        <div role="status" className="rounded-md border p-3 text-sm space-y-1">
+          <p className="font-medium">{lookup.settled === lookup.total ? `All ${lookup.total} stops found. Check them, then calculate.` : `${lookup.settled} of ${lookup.total} stops found. Pick the right match for the ${lookup.total - lookup.settled} marked below.`}</p>
+          <p className="text-xs text-muted-foreground">Days, nights, driver accommodation and the vehicle were filled in from the itinerary. Change anything that is wrong.</p>
+          {lookup.notes.map((note) => <p key={note} className="text-amber-900">{note}</p>)}
+        </div>
+      )}
+
       <form action={action} className="space-y-5">
         <input type="hidden" name="stops" value={serialisedStops} />
         <div className="space-y-3">
           {stops.map((stop, index) => (
-            <DestinationField key={index} index={index} value={stop} initialQuery={stopQueries[index] ?? ""} onSelect={(value) => updateStop(index, value)} canRemove={stops.length > 2} onRemove={() => { setStops((current) => current.filter((_, i) => i !== index)); setStopQueries((current) => current.filter((_, i) => i !== index)); }} />
+            <DestinationField key={index} index={index} value={stop} initialQuery={stopQueries[index] ?? ""} onSelect={(value) => updateStop(index, value)} suggested={suggestions[index]} canRemove={stops.length > 2} onRemove={() => { setStops((current) => current.filter((_, i) => i !== index)); setStopQueries((current) => current.filter((_, i) => i !== index)); setSuggestions((current) => current.filter((_, i) => i !== index)); }} />
           ))}
           <Button type="button" variant="outline" size="sm" disabled={stops.length >= 10} onClick={() => { setStops((current) => [...current, null]); setStopQueries((current) => [...current, ""]); }}><PlusIcon className="mr-1 size-4" />Add stop</Button>
         </div>
@@ -206,8 +295,8 @@ export function CharterQuotePlanner({ vehicles }: { vehicles: VehicleOption[] })
             <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver days</label><Input id="driverDays" name="driverDays" type="number" min="1" max="365" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
             <div className="space-y-1"><label htmlFor="driverDailyRate" className="text-xs font-medium">Driver pay per day (N$)</label><Input id="driverDailyRate" name="driverDailyRate" type="number" min="0" step="10" defaultValue="0" /><p className="text-xs text-muted-foreground">Drivers are paid per kilometre, so this stays at 0. Use it only for a trip where you have agreed a day rate as well.</p></div>
             <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Your standard rate. Paid on every kilometre driven: the trip, the run to fetch the customer and the run home.</p></div>
-            <div className="space-y-1"><label htmlFor="accommodationNights" className="text-xs font-medium">Driver accommodation nights</label><Input id="accommodationNights" name="accommodationNights" type="number" min="0" step="1" defaultValue="0" /></div>
-            <div className="space-y-1"><label htmlFor="accommodationRate" className="text-xs font-medium">Accommodation per night (N$)</label><Input id="accommodationRate" name="accommodationRate" type="number" min="0" step="1" defaultValue="0" /></div>
+            <div className="space-y-1"><label htmlFor="accommodationNights" className="text-xs font-medium">Driver accommodation nights</label><Input id="accommodationNights" name="accommodationNights" type="number" min="0" step="1" value={accommodationNights} onChange={(event) => setAccommodationNights(event.target.value)} /></div>
+            <div className="space-y-1"><label htmlFor="accommodationRate" className="text-xs font-medium">Accommodation per night (N$)</label><Input id="accommodationRate" name="accommodationRate" type="number" min="0" step="1" value={accommodationRate} onChange={(event) => setAccommodationRate(event.target.value)} /></div>
             <div className="space-y-1"><label htmlFor="parkFees" className="text-xs font-medium">Park / permit fees (N$ total)</label><Input id="parkFees" name="parkFees" type="number" min="0" step="1" defaultValue="0" /></div>
             <div className="space-y-1"><label htmlFor="otherCosts" className="text-xs font-medium">Other supplier costs (N$ total)</label><Input id="otherCosts" name="otherCosts" type="number" min="0" step="1" defaultValue="0" /></div>
           </div>

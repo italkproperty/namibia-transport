@@ -1,6 +1,9 @@
 import { compactPolyline } from "@/lib/maps/polyline";
 import "server-only";
 
+import { ensureVerifiedPlaces } from "@/lib/places/queries";
+
+import { gpsReferencedCandidates, namedTownCandidate, townFallbackCandidates } from "./charter-stop-matching";
 import type { LatLng } from "./types";
 
 /**
@@ -116,8 +119,44 @@ export async function searchCharterDestinations(query: string): Promise<Destinat
       return q === normalisedAlias || q.includes(normalisedAlias);
     });
   });
+  // Places an operator has pinned and measured at /admin/places. A verified
+  // pin is the most trusted position we hold, so it leads.
+  let verified: DestinationCandidate[] = [];
+  try {
+    const words = q.split(" ").filter((word) => word.length > 2);
+    verified = (await ensureVerifiedPlaces()).places
+      .filter((place) => {
+        const name = normalise(place.name);
+        return name === q || q.includes(name) || (words.length > 0 && words.every((word) => name.includes(word)));
+      })
+      .slice(0, 3)
+      .map((place) => ({
+        id: `verified:${place.slug}`,
+        name: place.name,
+        fullAddress: "Verified by an operator in Admin → Places",
+        coordinates: { lat: place.lat, lng: place.lng },
+        featureType: "lodge",
+        source: "namibia_destination_catalog" as const,
+      }));
+  } catch {
+    // The places table is an addition to this search, never a condition of it.
+  }
   // Exact known Namibia destinations take priority over fuzzy provider results.
-  if (curated.length) return curated.slice(0, 5);
+  // A town, gate or airport asked for by name comes first: it is the answer,
+  // and the catalogue below would otherwise offer a hotel that merely has the
+  // town in its address.
+  const town = namedTownCandidate(cleanQuery);
+  const known = [...(town ? [town] : []), ...verified, ...curated, ...gpsReferencedCandidates(cleanQuery)];
+  const knownSeen = new Set<string>();
+  const knownUnique = known.filter((item) => {
+    const key = normalise(item.name);
+    if (knownSeen.has(key)) return false;
+    knownSeen.add(key);
+    return true;
+  });
+  if (knownUnique.length) return knownUnique.slice(0, 5);
+  // The town the request mentions, offered last and marked as a fallback.
+  const towns = townFallbackCandidates(cleanQuery);
 
   const token = mapboxToken();
   let mapboxCandidates: DestinationCandidate[] = [];
@@ -188,7 +227,7 @@ export async function searchCharterDestinations(query: string): Promise<Destinat
     seen.add(key);
     return true;
   }).slice(0, 8);
-  if (unique.length) return unique;
+  if (unique.length || towns.length) return [...unique, ...towns];
 
   throw new CharterRoutingError(
     token ? "destination_not_found" : "missing_token",

@@ -5,7 +5,7 @@ export type ResolvedPlace = {
   query: string;
   slug: string | null;
   nodeName: string | null;
-  matchedBy: "routing_node" | "alias" | "nearest_node" | "unresolved";
+  matchedBy: "routing_node" | "alias" | "nearest_node" | "contained_town" | "unresolved";
   confidence: "high" | "medium" | "low";
   note: string | null;
 };
@@ -50,6 +50,7 @@ const ALIASES: Record<string, string> = {
   "hosea kutako airport": "hosea-kutako",
   "hosea kutako international airport": "hosea-kutako",
   "wdh airport": "hosea-kutako",
+  "wdh": "hosea-kutako",
   "windhoek airport": "hosea-kutako",
   "eros airport": "eros-airport",
   "walvis bay airport": "walvis-bay-airport",
@@ -91,6 +92,30 @@ function nodeFromQuery(query: string): PlaceNode | null {
   // Verified places first: "Etango Ranch Guest Farm" should resolve to the
   // farm itself once it has been pinned, not to the airport it sits beside.
   return [...verifiedNodes(), ...PLACE_NODES].find((node) => [node.slug, node.name, node.shortName ?? ""].some((candidate) => normalise(candidate) === value)) ?? null;
+}
+
+/**
+ * The place a longer description names, if it names one.
+ *
+ * Whole words only, and the longest match wins. Aliases count ("Okaukuejo",
+ * "Sesriem"), because travellers write those more often than our node names.
+ * A two-letter fragment never matches: the shortest name accepted is three.
+ */
+function containedPlace(value: string): PlaceNode | null {
+  const padded = ` ${value} `;
+  let best: { node: PlaceNode; length: number } | null = null;
+  const consider = (name: string, node: PlaceNode | null) => {
+    if (!node || name.length < 3 || !padded.includes(` ${name} `)) return;
+    if (!best || name.length > best.length) best = { node, length: name.length };
+  };
+  for (const node of PLACE_NODES) {
+    consider(normalise(node.shortName ?? ""), node);
+    consider(normalise(node.name.replace(/\(.*?\)/g, "")), node);
+  }
+  for (const [alias, slug] of Object.entries(ALIASES)) {
+    consider(normalise(alias), findNode(slug));
+  }
+  return (best as { node: PlaceNode; length: number } | null)?.node ?? null;
 }
 
 /** How far a destination may sit from the road model and still be anchored. */
@@ -148,6 +173,21 @@ export function resolvePlace(query: string): ResolvedPlace {
         note: `${place.name} has no measured road in the model. Priced to ${nearest.node.name}, about ${Math.round(nearest.km)} km away in a straight line — add the access drive.`,
       };
     }
+  }
+  // A hotel or guest house named with its town: "Hilton Windhoek", "the Hansa
+  // Hotel in Swakopmund", "Hotel Uhland, Windhoek". The town is in the name,
+  // and a transfer to a hotel in a town is a transfer to that town. The
+  // longest name wins, so "Walvis Bay Airport" is the airport and not the bay.
+  const contained = containedPlace(value);
+  if (contained) {
+    return {
+      query: clean,
+      slug: contained.slug,
+      nodeName: contained.name,
+      matchedBy: "contained_town",
+      confidence: "medium",
+      note: `${clean} is priced as ${contained.name}, which its name places it in. If it is outside town, verify it in Admin → Places.`,
+    };
   }
   return { query: clean, slug: null, nodeName: null, matchedBy: "unresolved", confidence: "low", note: "No trusted routing anchor exists for this place yet. Do not guess." };
 }

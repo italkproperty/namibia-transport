@@ -99,5 +99,30 @@ check(
   resolvePlace("Somewhere Lodge That Does Not Exist").slug === null,
 );
 
+// --- a hotel named with its town (real enquiries, December 2026) ------------
+for (const [asked, slug] of [
+  ["Hilton Windhoek", "windhoek"],
+  ["the Hansa Hotel in Swakopmund", "swakopmund"],
+  ["Hotel Uhland, Windhoek", "windhoek"],
+  ["Etosha south gate", "etosha-okaukuejo"],
+  ["Sesriem Canyon", "sossusvlei"],
+  ["WDH", "hosea-kutako"],
+] as const) {
+  check(`"${asked}" is priced as ${slug}`, resolvePlace(asked).slug === slug, JSON.stringify(resolvePlace(asked)));
+}
+check(
+  "THE RULE: a town read out of a longer name is medium confidence and says so",
+  resolvePlace("Hilton Windhoek").confidence === "medium" &&
+    /priced as Windhoek/.test(resolvePlace("Hilton Windhoek").note ?? ""),
+);
+check(
+  "the longest name wins: the airport, not the bay",
+  resolvePlace("pickup at Walvis Bay Airport arrivals").slug === "walvis-bay-airport",
+);
+check(
+  "a lodge that names no town is still not guessed",
+  resolvePlace("Hammerstein Lodge").slug === null && resolvePlace("Neuras Wine & Wildlife Estate").slug === null,
+);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

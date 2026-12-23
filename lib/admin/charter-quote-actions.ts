@@ -11,6 +11,7 @@ import { benchmarkRunningCost, charterVehicleHireRate, defaultCharterProfile, ty
 import { approvalProblem, readQuoteEconomics, reviseSnapshotPrice } from "@/lib/charter/approval";
 import { priceCharterItinerary } from "@/lib/charter/itinerary-costing";
 import { charterCostItems, hireRateExpired } from "@/lib/charter/quote-costing";
+import { pickConfidentCandidate } from "@/lib/maps/charter-stop-matching";
 import { MapboxRouteProvider } from "@/lib/maps/mapbox";
 import { findNode } from "@/lib/network/nodes";
 import { DRIVER_BASE } from "@/lib/pricing/cost-model";
@@ -31,6 +32,42 @@ export async function searchCharterDestinationAction(query: string): Promise<Cha
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Destination search failed." };
   }
+}
+
+export type ResolvedStop = {
+  label: string;
+  candidates: Awaited<ReturnType<typeof searchCharterDestinations>>;
+  /** The candidate settled on without asking, or null for the operator to pick. */
+  chosen: number | null;
+};
+
+/**
+ * Look up every stop of an itinerary at once, and settle the ones that are
+ * not a decision. See lib/maps/charter-stop-matching.ts for what "settled"
+ * means. A stop that cannot be found comes back with no candidates rather
+ * than failing the rest.
+ */
+export async function resolveCharterStopsAction(labels: string[]): Promise<
+  { ok: true; stops: ResolvedStop[] } | { ok: false; message: string }
+> {
+  const gate = await getAdminGateState();
+  if (gate.state !== "signed-in") return { ok: false, message: "Sign in before looking up destinations." };
+  if (!Array.isArray(labels) || labels.length === 0 || labels.length > 10) {
+    return { ok: false, message: "Between 1 and 10 stops can be looked up at once." };
+  }
+  const stops = await Promise.all(
+    labels.map(async (raw): Promise<ResolvedStop> => {
+      const label = String(raw ?? "").trim().slice(0, 200);
+      if (label.length < 3) return { label, candidates: [], chosen: null };
+      try {
+        const candidates = await searchCharterDestinations(label);
+        return { label, candidates, chosen: pickConfidentCandidate(label, candidates)?.index ?? null };
+      } catch {
+        return { label, candidates: [], chosen: null };
+      }
+    }),
+  );
+  return { ok: true, stops };
 }
 
 export type CharterDraftRequest = {

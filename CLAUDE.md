@@ -418,6 +418,18 @@ same check. `tests/charter-approval.test.ts`. Still in code, not admin-editable:
 fuel defaults and the driver per-km rate. The Quantum is a charter-only, inactive vehicle
 class and needs the last block of `db/manual/RUN-ME.sql`.
 
+**Charter planner speed, 24 December 2026.** After the AI reads an enquiry, the planner
+looks every stop up at once (`resolveCharterStopsAction`) and settles the ones that are not
+a decision (`lib/maps/charter-stop-matching.ts`): an exact name, or the only candidate with
+the same distinctive words. Anything else is offered, never chosen, because a wrong pin is
+a wrong price. The search now also draws on verified places, the GPS-referenced map points
+and the road model's towns. Days, nights, driver bed and vehicle are derived from the
+itinerary (`deriveCharterDefaults`). Repeat visits are kept, so a trip that returns to
+Windhoek is routed in full. Reference fuel consumption is costed at 130 km/h (Polo 8.5,
+Fortuner 11.5, Quantum 14.0 L/100 km): engineering estimates, to be replaced from fuel
+receipts in Admin → Pricing. `resolvePlace` anchors a hotel named with its town ("Hilton
+Windhoek") to that town at medium confidence. `tests/charter-stops.test.ts`.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the

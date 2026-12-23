@@ -15,22 +15,38 @@ export const DEFAULT_FUEL_PRICES = {
 type Consumption = { fuelType: "diesel" | "petrol"; litresPer100Km: number };
 
 /**
- * Reference vehicles:
- * - private-sedan: Volkswagen Polo Sedan (petrol), 8.0 L/100 km
- * - suv-4x4: Toyota Fortuner class (diesel), 10.5 L/100 km
- * - quantum-14: 14-seat Toyota Quantum (diesel), 12.0 L/100 km
+ * Reference vehicles, and what each burns at a steady 130 km/h.
  *
- * Consumption is a blended planning assumption, not a manufacturer claim or
- * measured fleet result. Keep the profile visibly provisional until validated
- * from actual odometer and fuel receipts.
+ * The operator asked for consumption to be costed at 130 km/h rather than at
+ * the manufacturer's combined figure, which is measured mostly below 100 and
+ * flatters every vehicle on a Namibian trunk road. Air resistance grows with
+ * the square of speed, so the gap is largest for the tallest, bluntest body:
+ * the minibus loses far more to speed than the sedan does.
+ *
+ * - private-sedan: Volkswagen Polo Sedan 1.6 (petrol). About 6.3 combined;
+ *   8.5 at 130 with passengers and luggage.
+ * - suv-4x4: Toyota Fortuner 2.4/2.8 GD-6 (diesel). About 7.5 combined;
+ *   11.5 at 130, loaded.
+ * - quantum-14: Toyota Quantum 2.8 GL 14-seater (diesel). About 9 combined;
+ *   14.0 at 130 with fourteen aboard.
+ *
+ * These are engineering estimates from the vehicles' published figures and
+ * the speed, NOT measurements from our own fuel receipts. They are set on the
+ * high side on purpose: under-estimating fuel loses money on every kilometre,
+ * over-estimating it by a litre costs a few rand on a quote. Replace each one
+ * with the real figure in Admin → Pricing as soon as a few trips' receipts
+ * and odometer readings exist; a saved profile overrides these.
+ *
+ * 130 is a costing assumption. The limit on Namibian tar is 120 km/h, and on
+ * gravel it is lower and consumption is higher still.
  */
 export const REFERENCE_VEHICLE_CONSUMPTION: Record<string, Consumption> = {
-  "private-sedan": { fuelType: "petrol", litresPer100Km: 8 },
-  "suv-4x4": { fuelType: "diesel", litresPer100Km: 10.5 },
-  "quantum-14": { fuelType: "diesel", litresPer100Km: 12 },
+  "private-sedan": { fuelType: "petrol", litresPer100Km: 8.5 },
+  "suv-4x4": { fuelType: "diesel", litresPer100Km: 11.5 },
+  "quantum-14": { fuelType: "diesel", litresPer100Km: 14 },
 };
 
-const CONSUMPTION_UNKNOWN: Consumption = { fuelType: "diesel", litresPer100Km: 12 };
+const CONSUMPTION_UNKNOWN: Consumption = { fuelType: "diesel", litresPer100Km: 14 };
 
 export type CharterRunningProfile = {
   fuelType: "diesel" | "petrol";

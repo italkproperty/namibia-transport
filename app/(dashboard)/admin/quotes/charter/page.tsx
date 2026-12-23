@@ -7,6 +7,7 @@ import { CharterQuotePlanner } from "@/components/admin/charter-quote-planner";
 import { CharterAiConversationIntake } from "@/components/admin/charter-ai-conversation-intake";
 import { listCharterVehicleClasses } from "@/lib/maps";
 import { getCharterCostSettings } from "@/lib/charter/settings";
+import { getPricingConfig } from "@/lib/pricing/settings";
 
 export const metadata: Metadata = {
   title: "Charter quote planner",
@@ -20,9 +21,12 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export default async function CharterQuotePage() {
-  const [classes, settings] = await Promise.all([
+  const [classes, settings, pricing] = await Promise.all([
     listCharterVehicleClasses(),
     getCharterCostSettings(),
+    // The driver's bed is already a setting on the public fare model; a
+    // charter uses the same figure instead of asking for it on every quote.
+    getPricingConfig(),
   ]);
   const vehicles = classes.map((vehicle) => ({
     id: vehicle.id,
@@ -55,7 +59,7 @@ export default async function CharterQuotePage() {
           </div>
         )}
         <CharterAiConversationIntake />
-        <CharterQuotePlanner vehicles={vehicles} />
+        <CharterQuotePlanner vehicles={vehicles} defaultAccommodationRate={pricing.constants.overnightAllowance} />
       </div>
     </AdminShell>
   );
