@@ -150,7 +150,18 @@ export default async function BookPage({ searchParams }: PageProps) {
 
               <dl className="mt-3 space-y-1.5 text-sm">
                 <Row label="Pickup">
-                  {trip.date} at {trip.time}
+                  {/* A weekday and a written month: "2026-12-25" makes a traveller
+                      count on their fingers, and the day of the week is how
+                      they check it against their flight. Noon, +02:00, so the
+                      date cannot slip a day in any runtime. */}
+                  {new Intl.DateTimeFormat("en-GB", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    timeZone: "Africa/Windhoek",
+                  }).format(new Date(`${trip.date}T12:00:00+02:00`))}{" "}
+                  at {trip.time}
                 </Row>
                 <Row label="Vehicle">{vehicleClass.name}</Row>
                 <Row label="Passengers">{trip.passengers}</Row>

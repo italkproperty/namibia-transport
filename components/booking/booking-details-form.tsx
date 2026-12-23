@@ -432,10 +432,6 @@ export function BookingDetailsForm({
               )}
             />
 
-            <p className="text-muted-foreground self-end pb-2 text-xs text-pretty">
-              Your mobile number is required for the online card payment. WhatsApp is
-              preferred for driver coordination.
-            </p>
           </div>
 
           {/* Curated pick-list, never free-text: Namibian addresses are sparse. */}
