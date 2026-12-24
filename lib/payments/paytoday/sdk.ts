@@ -6,6 +6,7 @@ import { createContext, runInContext } from "node:vm";
 
 import { getPayTodayConfig, type PayTodayConfig } from "./config";
 import { activeVariant, applyVariant, type HeaderVariant } from "./headers";
+import { createPayTodayRestClient } from "./rest";
 import type {
   CreateIntentInput,
   CreateIntentResponse,
@@ -391,14 +392,25 @@ export async function getPayTodaySdk(): Promise<SdkInstance> {
     return session.instance;
   }
 
-  const PayToday = await loadPayTodayConstructor();
-
-  const instance = new PayToday({
-    shopKey: config.shopKey,
-    shopHandle: config.shopHandle,
-    privateKey: config.privateKey,
-    environment: config.environment,
-  });
+  let instance: SdkInstance;
+  try {
+    const PayToday = await loadPayTodayConstructor();
+    instance = new PayToday({
+      shopKey: config.shopKey,
+      shopHandle: config.shopHandle,
+      privateKey: config.privateKey,
+      environment: config.environment,
+    });
+  } catch (error) {
+    // Their script could not be fetched or run. That took every card payment
+    // down on 23 December 2026, when its host stopped serving it. The script
+    // only wraps three calls, so they are made directly instead. See rest.ts.
+    console.error(
+      "[paytoday] the SDK script is unavailable; calling PayToday directly instead.",
+      error instanceof Error ? error.message : error,
+    );
+    instance = createPayTodayRestClient(config, instrumentedFetch(activeVariant()));
+  }
 
   const initialised = await instance.initialize();
   if (!initialised) {
