@@ -103,6 +103,36 @@ async function withDatabase() {
         ).toFixed(2),
       String(priced.total),
     );
+    console.log("\nthe drive back, offered on the booking page");
+    {
+      const { returnOffer } = await import("@/lib/booking/return-offer");
+      const { listVehicleClasses } = await import("@/lib/maps");
+      const { resolveBookableRoute } = await import("@/lib/booking/routes");
+      const { computeFare } = await import("@/lib/pricing");
+      const [first] = await listVehicleClasses();
+      const route = await resolveBookableRoute("hosea-kutako-to-swakopmund");
+      const outward = route ? computeFare(route, first).customerPrice : "0";
+      const offer = route ? await returnOffer(route, first, outward) : null;
+      const same = await priceTripLegs([
+        { from: "hosea-kutako", to: "swakopmund", vehicleClassId: first.id },
+        { from: "swakopmund", to: "hosea-kutako", vehicleClassId: first.id },
+      ]);
+      check("Hosea Kutako to Swakopmund is offered its drive back", offer !== null);
+      check(
+        "THE RULE: at the total the trip page will charge",
+        offer !== null && offer.total === same.total && same.legs[1].ok && offer.returnPrice === same.legs[1].price,
+        `${offer?.total} vs ${same.total}`,
+      );
+      check(
+        "THE RULE: no offer when the outward price here differs from the trip page's",
+        route !== null && (await returnOffer(route, first, "1.00")) === null,
+      );
+      check(
+        "a route whose ends are not places on the network is not offered one",
+        (await returnOffer({ slug: "hosea-kutako-to-etosha" }, first, outward)) === null,
+      );
+    }
+
     const unknown = await priceTripLegs([{ ...trip.legs[0], to: "no-such-place" }]);
     check(
       "a place we cannot price says so, and there is no total",

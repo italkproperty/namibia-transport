@@ -1,6 +1,10 @@
 import { ensureVerifiedPlaces } from "@/lib/places/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
+
+import { Fare } from "@/components/currency/fare";
+import { returnOffer } from "@/lib/booking/return-offer";
+import { shortPlace } from "@/lib/format";
 import { PencilIcon } from "lucide-react";
 
 import { BookingDetailsForm } from "@/components/booking/booking-details-form";
@@ -116,6 +120,9 @@ export default async function BookPage({ searchParams }: PageProps) {
 
   // Display only. The Server Action recomputes this before writing anything.
   const fare = computeFare(route, vehicleClass);
+  // Null when the drive back cannot be promised at a price; the form then
+  // keeps its question and a person answers it.
+  const back = await returnOffer(route, vehicleClass, fare.customerPrice);
   const duration = formatDuration(route.durationMin);
   const pair = nodePairForRoute(route);
 
@@ -180,6 +187,33 @@ export default async function BookPage({ searchParams }: PageProps) {
                   per vehicle, up to {vehicleClass.capacity} passengers
                 </p>
               </div>
+
+              {back && (
+                <div className="bg-muted/50 mt-4 rounded-lg border p-3 text-sm">
+                  <p className="font-medium">Need the drive back as well?</p>
+                  <p className="text-muted-foreground mt-1 leading-snug">
+                    {route.destinationLabel} → {shortPlace(route.originLabel)} is{" "}
+                    <Fare nad={back.returnPrice} className="text-foreground font-medium" />. Both
+                    drives come to <Fare nad={back.total} className="text-foreground font-medium" />,
+                    paid once.
+                  </p>
+                  <Link
+                    href={`/trip?${new URLSearchParams({
+                      from: back.fromSlug,
+                      to: back.toSlug,
+                      return: "1",
+                      class: vehicleClass.id,
+                      date: trip.date,
+                      time: trip.time,
+                      pax: String(trip.passengers),
+                      bags: String(trip.luggage),
+                    }).toString()}`}
+                    className="text-brand focus-ring mt-2 inline-block rounded-sm font-medium underline underline-offset-4"
+                  >
+                    Book both drives together
+                  </Link>
+                </div>
+              )}
             </aside>
 
             {/* -------------------------------------------------- one form */}
@@ -198,6 +232,7 @@ export default async function BookPage({ searchParams }: PageProps) {
                 }
                 pickupPlaces={pickupPlaces(route)}
                 dropoffPlaces={dropoffPlaces(route)}
+                returnPricedAbove={back !== null}
               />
             </div>
           </div>

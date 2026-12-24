@@ -58,10 +58,14 @@ export function TripBuilder({
   vehicleClasses,
   verifiedPlaces,
   initial,
+  initialPassengers,
+  initialLuggage,
 }: {
   vehicleClasses: VehicleClassView[];
   verifiedPlaces: VerifiedPlace[];
-  initial: { from: string; to: string }[];
+  initial: { from: string; to: string; date?: string; time?: string; vehicleClassId?: string }[];
+  initialPassengers?: string;
+  initialLuggage?: string;
 }) {
   applyVerifiedPlaces(verifiedPlaces);
   const router = useRouter();
@@ -81,14 +85,14 @@ export function TripBuilder({
       key: index,
       from: leg.from,
       to: leg.to,
-      date: "",
-      time: "",
-      vehicleClassId: defaultClass,
+      date: leg.date ?? "",
+      time: leg.time ?? "",
+      vehicleClassId: leg.vehicleClassId ?? defaultClass,
       external: false,
     })),
   );
-  const [passengers, setPassengers] = React.useState("2");
-  const [luggage, setLuggage] = React.useState("2");
+  const [passengers, setPassengers] = React.useState(initialPassengers && initialPassengers !== "0" ? initialPassengers : "2");
+  const [luggage, setLuggage] = React.useState(initialLuggage ?? "2");
   const [fullName, setFullName] = React.useState("");
   const [whatsapp, setWhatsapp] = React.useState("");
   const [email, setEmail] = React.useState("");

@@ -50,6 +50,8 @@ type Props = {
   rainNotes: string[];
   pickupPlaces: Place[];
   dropoffPlaces: Place[];
+  /** The page already states the return's price and links to booking both. */
+  returnPricedAbove?: boolean;
 };
 
 /** "x", "x; and y" — the road model's rain notes read as one sentence. */
@@ -73,6 +75,7 @@ export function BookingDetailsForm({
   rainNotes,
   pickupPlaces,
   dropoffPlaces,
+  returnPricedAbove = false,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
@@ -615,7 +618,10 @@ export function BookingDetailsForm({
             )}
           />
 
-          <FormField
+          {/* Asked only where the page could not price the drive back itself:
+              "we'll quote it on WhatsApp" made a traveller who was ready to
+              pay wait for an operator. */}
+          {!returnPricedAbove && <FormField
             control={form.control}
             name="isReturn"
             render={({ field }) => (
@@ -640,7 +646,7 @@ export function BookingDetailsForm({
                 <FormMessage />
               </FormItem>
             )}
-          />
+          />}
         </fieldset>
 
         <Button

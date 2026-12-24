@@ -42,11 +42,21 @@ export default async function TripPage({ searchParams }: PageProps) {
 
   const from = findNode(one(params.from) ?? "")?.slug ?? "";
   const to = findNode(one(params.to) ?? "")?.slug ?? "";
-  const initial =
+  // Arriving from the booking page with "book both drives": out and back,
+  // with what was already chosen there carried over rather than asked twice.
+  const wantsReturn = one(params.return) === "1";
+  const chosenClass = vehicleClasses.find((vc) => vc.id === one(params.class))?.id;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(one(params.date) ?? "") ? one(params.date) : undefined;
+  const time = /^\d{2}:\d{2}$/.test(one(params.time) ?? "") ? one(params.time) : undefined;
+  const count = (value: string | undefined, max: number) => {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 0 && n <= max ? String(n) : undefined;
+  };
+  const initial: { from: string; to: string; date?: string; time?: string; vehicleClassId?: string }[] =
     from && to && from !== to
       ? [
-          { from, to },
-          { from: to, to: "" },
+          { from, to, date, time, vehicleClassId: chosenClass },
+          { from: to, to: wantsReturn ? from : "", vehicleClassId: chosenClass },
         ]
       : [
           { from: "", to: "" },
@@ -68,6 +78,8 @@ export default async function TripPage({ searchParams }: PageProps) {
               vehicleClasses={vehicleClasses}
               verifiedPlaces={verified.places}
               initial={initial}
+              initialPassengers={count(one(params.pax), 60)}
+              initialLuggage={count(one(params.bags), 60)}
             />
           </div>
           <p className="text-muted-foreground mt-8 text-xs">
