@@ -487,6 +487,21 @@ business accounts block at the bottom of `db/manual/RUN-ME.sql`. The picker in t
 planner sits behind a calculated route and was not exercised in a browser here.
 `tests/accounts.test.ts`.
 
+**Card payment outage, 24 December 2026.** Read from the Vercel logs, not inferred: from at
+least 08:36 UTC on 23 December every card payment and every gateway status read failed with
+`Could not download the PayToday SDK (HTTP 409)`. The Azure storage account that serves
+`paytoday-sdk.js` answers `PublicAccessNotPermitted`; it is PayToday's host, not our code or
+keys, and a traveller wrote in that the card link did not work. `lib/payments/paytoday/rest.ts`
+makes the script's three calls directly (`/web/configuration/intent/`,
+`/web/create/payment/intent/`, `/web/payment/lookup/<token>/` on `admin.today.com.na`), taken
+from PayToday's own WooCommerce plugin v1.1.3, and is used only when the script cannot be
+loaded. `tests/paytoday-rest.test.ts` holds our half. **Confirmed live at 07:39 UTC on
+24 December:** the log shows the fallback taken with no error after it, and the operator saw
+PayToday's card page open from a real quote. **Not yet confirmed:** a paid status read back
+through the direct lookup. Its exact shape is undocumented; an unrecognised one reads as
+pending, never paid, so the worst case is a paid booking the operator marks by hand. Check
+the first card payment in Admin → Bookings.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the
