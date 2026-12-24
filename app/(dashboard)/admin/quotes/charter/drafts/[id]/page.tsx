@@ -219,7 +219,7 @@ export default async function CharterQuoteDraftDetailPage({
               </dl>
             )}
             {economics?.level === "below-target" && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">Below your target margin of {(economics.targetContributionMargin * 100).toFixed(0)}%. You can still issue it, with a reason.</p>}
-            {economics?.level === "loss" && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">On the recorded costs this quote loses money if paid by card. You can still issue it, with a reason and a confirmation. If the costs are wrong, rebuild the quote in the planner.</p>}
+            {economics?.level === "loss" && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">On the recorded costs this quote loses money if paid by card. You can still issue it, with a reason and a confirmation. If the costs are wrong, use the edit button below.</p>}
             {!economics && <p className="mt-3 rounded-md border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950">This version was saved without a price and cost that can be checked. Set the customer price below to create a version that can be issued.</p>}
             <p className="mt-3 text-xs text-muted-foreground">{quote.status === "sent" ? "A customer quote link has been issued. This status does not confirm that the link was delivered by email or WhatsApp." : quote.status === "approved" ? "This quote has been approved but a customer link has not been issued." : "This is a private saved draft. It has not been approved or issued to the customer."}</p>
           </div>
@@ -308,6 +308,14 @@ export default async function CharterQuoteDraftDetailPage({
           </div>
           {snapshot?.changeReason && <p className="mt-4 text-sm"><span className="text-muted-foreground">Internal note:</span> {snapshot.changeReason}</p>}
         </section>
+
+        {(quote.status === "draft" || quote.status === "sent") && !paidPayment && (
+          <section className="rounded-xl border bg-card p-4">
+            <h2 className="font-semibold">Change this quote</h2>
+            <p className="mt-1 text-sm text-muted-foreground">The customer wants a different vehicle, another stop or different days? Open the quote in the planner with everything filled in, change it and save. It keeps this quote number.</p>
+            <Link href={`/admin/quotes/charter?edit=${quote.id}`} className="mt-3 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Edit vehicle, stops or costs</Link>
+          </section>
+        )}
 
         {economics && (quote.status === "draft" || quote.status === "sent") && !paidPayment && (
           <ReviseCharterPriceForm

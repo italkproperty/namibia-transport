@@ -502,6 +502,17 @@ traveller paid by card, the direct lookup read it back as paid, invoice `NT-INV-
 was issued and the operator alert was emailed. An expired intent answers `410` with
 `{"status":"expired"}`, which is logged and leaves the booking unpaid, as it should.
 
+**Editing a charter quote, 24 December 2026.** A saved charter can be changed, not only
+repriced: "Edit vehicle, stops or costs" on its page (and "Edit" in the list) opens the planner
+at `/admin/quotes/charter?edit=<id>` with the saved answers in it (`lib/charter/edit.ts`), and
+saving goes back onto the same quote as a new version (`lib/charter/edit-save.ts`). The quote
+number never changes and earlier versions are kept. A sent quote keeps its link and expiry when
+the new price clears the target margin; below target, the link is withdrawn and it is issued
+again with a reason. Refused once paid, and while the customer has an unexpired card page open
+at the old price (that guard now also covers the price-only change). `tests/charter-edit.test.ts`.
+The prefilled screen was checked in a browser; calculate-then-save was not, because pricing
+needs Mapbox and this container has no token. The save itself is tested against real rows.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the

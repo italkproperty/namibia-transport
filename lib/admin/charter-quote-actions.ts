@@ -8,6 +8,7 @@ import { charterQuoteVersions, charterQuotes } from "@/db/schema";
 import { DeadlineExceeded, READ_DEADLINE_MS, WRITE_DEADLINE_MS, withDeadline } from "@/lib/deadline";
 import { getAdminGateState } from "@/lib/admin/auth";
 import { benchmarkRunningCost, charterVehicleHireRate, defaultCharterProfile, type RunningCostBenchmark } from "@/lib/charter/defaults";
+import { charterChangeBlocked, saveCharterEdit } from "@/lib/charter/edit-save";
 import { approvalProblem, readQuoteEconomics, reviseSnapshotPrice } from "@/lib/charter/approval";
 import { priceCharterItinerary } from "@/lib/charter/itinerary-costing";
 import { charterCostItems, hireRateExpired } from "@/lib/charter/quote-costing";
@@ -124,7 +125,7 @@ export type CharterPriceState =
   | null;
 
 export type SaveCharterDraftState =
-  | { ok: true; id: string; quoteNumber: string }
+  | { ok: true; id: string; quoteNumber: string; edited?: { version: number; linkKept: boolean; wasSent: boolean } }
   | { ok: false; message: string }
   | null;
 
@@ -391,6 +392,9 @@ export async function priceCharterItineraryAction(_previous: CharterPriceState, 
  * Saves a draft by re-running the route and deterministic pricing on the
  * server. The browser's displayed total is never trusted. Each saved draft
  * receives an immutable version-1 snapshot; no public token is issued here.
+ *
+ * With a `quoteId` it saves onto that quote instead: same number, a new
+ * version, every earlier version kept. See lib/charter/edit-save.ts.
  */
 export async function saveCharterQuoteDraftAction(_previous: SaveCharterDraftState, form: FormData): Promise<SaveCharterDraftState> {
   const gate = await getAdminGateState();
@@ -454,6 +458,36 @@ export async function saveCharterQuoteDraftAction(_previous: SaveCharterDraftSta
       calculatedAt: new Date().toISOString(),
     };
     const db = getDb();
+    const editId = String(form.get("quoteId") ?? "").trim();
+    if (editId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editId)) {
+        return { ok: false, message: "The quote reference is invalid." };
+      }
+      if (changeReason.length < 3) {
+        return { ok: false, message: "Say briefly what changed, so the history makes sense later." };
+      }
+      const edited = await withDeadline("save charter edit", WRITE_DEADLINE_MS, () =>
+        saveCharterEdit(db, {
+          id: editId,
+          customerName,
+          customerEmail: customerEmail || null,
+          customerWhatsapp: customerWhatsapp || null,
+          vehicleClassId: calculated.vehicle.id,
+          itinerarySnapshot: { stops: trustedRequest.stops, route: calculated.route, customerBrief },
+          costSnapshot: { vehicleCostProfile: calculated.profile, costs: calculated.result.costs },
+          pricingSnapshot: { settings: snapshot.settings, suggested: calculated.result.suggested, actual: calculated.result.actual },
+          snapshot,
+          total: calculated.result.finalPrice.toFixed(2),
+          belowTargetMargin: calculated.result.belowTargetMargin,
+          changeReason,
+        }),
+      );
+      if (!edited.ok) return edited;
+      revalidatePath("/admin/quotes");
+      revalidatePath("/admin/quotes/charter/drafts");
+      revalidatePath(`/admin/quotes/charter/drafts/${editId}`);
+      return { ok: true, id: editId, quoteNumber: edited.quoteNumber, edited: { version: edited.version, linkKept: edited.linkKept, wasSent: edited.wasSent } };
+    }
     let created: { id: string; quoteNumber: string } | undefined;
     // A quote-number uniqueness collision is rare, but retry that specific
     // conflict so an otherwise valid draft save does not fail unnecessarily.
@@ -677,9 +711,8 @@ export async function reviseCharterQuotePriceAction(
       db.transaction(async (tx) => {
         const [quote] = await tx.select().from(charterQuotes).where(eq(charterQuotes.id, id)).limit(1);
         if (!quote) return { ok: false as const, message: "That quote no longer exists." };
-        if (quote.status !== "draft" && quote.status !== "sent") {
-          return { ok: false as const, message: `This quote is ${quote.status}, so its price can no longer be changed.` };
-        }
+        const blocked = await charterChangeBlocked(tx, quote, new Date());
+        if (blocked) return { ok: false as const, message: blocked };
         const [latest] = await tx.select().from(charterQuoteVersions)
           .where(eq(charterQuoteVersions.quoteId, id))
           .orderBy(desc(charterQuoteVersions.version)).limit(1);

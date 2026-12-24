@@ -45,7 +45,7 @@ export default async function CharterQuoteDraftsPage() {
           <div>
             <Link href="/admin/quotes/charter" className="text-xs text-muted-foreground hover:underline">← Charter planner</Link>
             <h1 className="mt-2 text-xl font-semibold">Charter quote drafts</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Private drafts and their saved totals. Drafts are not approved or sent to customers.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Every charter quote, sent or not. Open one to change it, issue it or record its payment.</p>
           </div>
           <Link href="/admin/quotes/charter" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Create charter draft</Link>
         </div>
@@ -67,7 +67,7 @@ export default async function CharterQuoteDraftsPage() {
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full min-w-[52rem] text-sm">
               <thead><tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="p-3 font-medium">Quote</th><th className="p-3 font-medium">Created</th><th className="p-3 font-medium">Customer</th><th className="p-3 font-medium">Itinerary</th><th className="p-3 text-right font-medium">Total</th><th className="p-3 font-medium">Status</th><th className="p-3 text-right font-medium">Version</th>
+                <th className="p-3 font-medium">Quote</th><th className="p-3 font-medium">Created</th><th className="p-3 font-medium">Customer</th><th className="p-3 font-medium">Itinerary</th><th className="p-3 text-right font-medium">Total</th><th className="p-3 font-medium">Status</th><th className="p-3 text-right font-medium">Version</th><th className="p-3"><span className="sr-only">Change</span></th>
               </tr></thead>
               <tbody>
                 {quotes.map((quote) => {
@@ -81,13 +81,14 @@ export default async function CharterQuoteDraftsPage() {
                     <td className="p-3 text-right font-semibold tabular-nums">{formatNad(quote.total)}</td>
                     <td className="p-3"><span className="rounded-full border px-2 py-1 text-xs capitalize">{quote.status}</span></td>
                     <td className="p-3 text-right tabular-nums">{quote.currentVersion}</td>
+                    <td className="p-3 text-right">{(quote.status === "draft" || quote.status === "sent") && <Link href={`/admin/quotes/charter?edit=${quote.id}`} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Edit</Link>}</td>
                   </tr>;
                 })}
               </tbody>
             </table>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">Showing the latest 100 records. Customer-facing issue/send actions are intentionally not enabled in this increment.</p>
+        <p className="text-xs text-muted-foreground">Showing the latest 100 quotes.</p>
       </div>
     </AdminShell>
   );
