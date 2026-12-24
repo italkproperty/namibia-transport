@@ -510,6 +510,8 @@ number never changes and earlier versions are kept. A sent quote keeps its link 
 the new price clears the target margin; below target, the link is withdrawn and it is issued
 again with a reason. Refused once paid, and while the customer has an unexpired card page open
 at the old price (that guard now also covers the price-only change). `tests/charter-edit.test.ts`.
+`?copy=<id>` opens the same filled-in planner but saves a separate new quote and leaves
+the original untouched, for a client who may still want the first one; it works on a paid quote too.
 The prefilled screen was checked in a browser; calculate-then-save was not, because pricing
 needs Mapbox and this container has no token. The save itself is tested against real rows.
 

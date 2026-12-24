@@ -21,6 +21,8 @@ import type { CharterEditPrefill } from "@/lib/charter/edit";
 
 /** A saved quote opened to be changed. Saving goes back onto the same quote. */
 export type CharterEditing = {
+  /** "copy" fills the planner in from the quote but saves a separate new one. */
+  mode: "edit" | "copy";
   id: string;
   quoteNumber: string;
   wasSent: boolean;
@@ -106,7 +108,7 @@ export function CharterQuotePlanner({
   vehicles,
   defaultAccommodationRate,
   accounts = [],
-  editing,
+  editing: source,
 }: {
   editing?: CharterEditing;
   vehicles: VehicleOption[];
@@ -115,26 +117,28 @@ export function CharterQuotePlanner({
   /** Saved businesses, to fill the customer in from. */
   accounts?: PickableAccount[];
 }) {
-  const [stops, setStops] = React.useState<(ResolvedDestination | null)[]>(editing?.prefill.stops ?? [null, null]);
-  const [stopQueries, setStopQueries] = React.useState<string[]>(editing?.prefill.stops.map((stop) => stop.label) ?? ["", ""]);
-  const [customerName, setCustomerName] = React.useState(editing?.customer.name ?? "");
-  const [customerEmail, setCustomerEmail] = React.useState(editing?.customer.email ?? "");
-  const [customerWhatsapp, setCustomerWhatsapp] = React.useState(editing?.customer.whatsapp ?? "");
+  // Only an edit saves back onto the quote. A copy is a new quote from here on.
+  const editing = source?.mode === "edit" ? source : undefined;
+  const [stops, setStops] = React.useState<(ResolvedDestination | null)[]>(source?.prefill.stops ?? [null, null]);
+  const [stopQueries, setStopQueries] = React.useState<string[]>(source?.prefill.stops.map((stop) => stop.label) ?? ["", ""]);
+  const [customerName, setCustomerName] = React.useState(source?.customer.name ?? "");
+  const [customerEmail, setCustomerEmail] = React.useState(source?.customer.email ?? "");
+  const [customerWhatsapp, setCustomerWhatsapp] = React.useState(source?.customer.whatsapp ?? "");
   const [changeReason, setChangeReason] = React.useState("");
-  const [aiBrief, setAiBrief] = React.useState<Record<string, unknown> | null>(editing?.prefill.customerBrief ?? null);
+  const [aiBrief, setAiBrief] = React.useState<Record<string, unknown> | null>(source?.prefill.customerBrief ?? null);
   const [state, action, pending] = React.useActionState<CharterPriceState, FormData>(priceCharterItineraryAction, null);
   const [savedDraft, saveAction, saving] = React.useActionState<SaveCharterDraftState, FormData>(saveCharterQuoteDraftAction, null);
   const [vehicleClassId, setVehicleClassId] = React.useState(
-    (editing && vehicles.some((item) => item.id === editing.prefill.vehicleClassId) ? editing.prefill.vehicleClassId : undefined) ??
+    (source && vehicles.some((item) => item.id === source.prefill.vehicleClassId) ? source.prefill.vehicleClassId : undefined) ??
       vehicles.find((item) => item.hasProfile)?.id ?? "",
   );
-  const [pickupPositioningKm, setPickupPositioningKm] = React.useState(editing?.prefill.pickupPositioningKm ?? "");
-  const [postTripPositioningKm, setPostTripPositioningKm] = React.useState(editing?.prefill.postTripPositioningKm ?? "");
-  const [localKm, setLocalKm] = React.useState(editing?.prefill.localKm ?? "0");
-  const [driverDays, setDriverDays] = React.useState(editing?.prefill.driverDays ?? "1");
-  const [vehicleHireDays, setVehicleHireDays] = React.useState(editing?.prefill.vehicleHireDays ?? "1");
-  const [accommodationNights, setAccommodationNights] = React.useState(editing?.prefill.accommodationNights ?? "0");
-  const [accommodationRate, setAccommodationRate] = React.useState(editing?.prefill.accommodationRate || String(defaultAccommodationRate));
+  const [pickupPositioningKm, setPickupPositioningKm] = React.useState(source?.prefill.pickupPositioningKm ?? "");
+  const [postTripPositioningKm, setPostTripPositioningKm] = React.useState(source?.prefill.postTripPositioningKm ?? "");
+  const [localKm, setLocalKm] = React.useState(source?.prefill.localKm ?? "0");
+  const [driverDays, setDriverDays] = React.useState(source?.prefill.driverDays ?? "1");
+  const [vehicleHireDays, setVehicleHireDays] = React.useState(source?.prefill.vehicleHireDays ?? "1");
+  const [accommodationNights, setAccommodationNights] = React.useState(source?.prefill.accommodationNights ?? "0");
+  const [accommodationRate, setAccommodationRate] = React.useState(source?.prefill.accommodationRate || String(defaultAccommodationRate));
   const [suggestions, setSuggestions] = React.useState<(DestinationCandidate[] | undefined)[]>([]);
   const [lookup, setLookup] = React.useState<{ state: "idle" | "working" | "done"; settled: number; total: number; notes: string[] }>({ state: "idle", settled: 0, total: 0, notes: [] });
 
@@ -259,7 +263,8 @@ export function CharterQuotePlanner({
   return (
     <section id="charter-quote-planner" className="rounded-xl border bg-card p-4 sm:p-5 space-y-5">
       <div>
-        <h2 className="flex items-center gap-2 text-base font-semibold"><RouteIcon className="size-5" />{editing ? `Change quote ${editing.quoteNumber}` : "Verified charter quote planner"}</h2>
+        <h2 className="flex items-center gap-2 text-base font-semibold"><RouteIcon className="size-5" />{editing ? `Change quote ${editing.quoteNumber}` : source ? `New quote copied from ${source.quoteNumber}` : "Verified charter quote planner"}</h2>
+        {source?.mode === "copy" && <p className="mt-2 rounded-md border p-3 text-sm">This starts a separate quote with the same trip filled in. Change what is different, then calculate and save. Quote {source.quoteNumber} stays exactly as it is, with its own link, so the customer can still choose it.</p>}
         {editing && <p className="mt-2 rounded-md border p-3 text-sm">Everything below is as it was saved. Change what the customer asked for, such as the vehicle, a stop or the days, then calculate and save. The quote keeps its number and the earlier version stays in its history.</p>}
         <p className="mt-1 text-sm text-muted-foreground">Use actual lodges, camps, gates and addresses. Select each Mapbox match before pricing; this planner does not use town-centre approximations or alter public transfer fares.</p>
       </div>
@@ -314,17 +319,17 @@ export function CharterQuotePlanner({
           <p className="mb-3 mt-1 text-xs text-muted-foreground">The car is costed as a daily hire, which covers its wear and maintenance, plus fuel on every kilometre driven. The driver is paid per kilometre and, if you set one, per day.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1"><label htmlFor="vehicleHireDays" className="text-xs font-medium">Vehicle hire days</label><Input id="vehicleHireDays" name="vehicleHireDays" type="number" min="1" max="365" step="1" value={vehicleHireDays} onChange={(event) => setVehicleHireDays(event.target.value)} /><p className="text-xs text-muted-foreground">Every day the car is out, including the days it fetches and returns.</p></div>
-            <div className="space-y-1"><label htmlFor="vehicleHireDailyRate" className="text-xs font-medium">Vehicle hire per day (N$)</label><Input id="vehicleHireDailyRate" name="vehicleHireDailyRate" type="number" min="0" step="0.5" placeholder="Reference rate for the class" defaultValue={editing?.prefill.vehicleHireDailyRate ?? ""} /><p className="text-xs text-muted-foreground">Leave blank for the reference rate: Polo 950, SUV 1,700, Land Cruiser 3,000, Quantum 3,206.50. Type the figure you were actually quoted to use that.</p></div>
+            <div className="space-y-1"><label htmlFor="vehicleHireDailyRate" className="text-xs font-medium">Vehicle hire per day (N$)</label><Input id="vehicleHireDailyRate" name="vehicleHireDailyRate" type="number" min="0" step="0.5" placeholder="Reference rate for the class" defaultValue={source?.prefill.vehicleHireDailyRate ?? ""} /><p className="text-xs text-muted-foreground">Leave blank for the reference rate: Polo 950, SUV 1,700, Land Cruiser 3,000, Quantum 3,206.50. Type the figure you were actually quoted to use that.</p></div>
             <div className="space-y-1"><label htmlFor="driverDays" className="text-xs font-medium">Driver days</label><Input id="driverDays" name="driverDays" type="number" min="1" max="365" step="1" value={driverDays} onChange={(event) => setDriverDays(event.target.value)} /></div>
-            <div className="space-y-1"><label htmlFor="driverDailyRate" className="text-xs font-medium">Driver pay per day (N$)</label><Input id="driverDailyRate" name="driverDailyRate" type="number" min="0" step="10" defaultValue={editing?.prefill.driverDailyRate ?? "0"} /><p className="text-xs text-muted-foreground">Drivers are paid per kilometre, so this stays at 0. Use it only for a trip where you have agreed a day rate as well.</p></div>
-            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={editing?.prefill.driverRatePerKm || DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Your standard rate. Paid on every kilometre driven: the trip, the run to fetch the customer and the run home.</p></div>
+            <div className="space-y-1"><label htmlFor="driverDailyRate" className="text-xs font-medium">Driver pay per day (N$)</label><Input id="driverDailyRate" name="driverDailyRate" type="number" min="0" step="10" defaultValue={source?.prefill.driverDailyRate ?? "0"} /><p className="text-xs text-muted-foreground">Drivers are paid per kilometre, so this stays at 0. Use it only for a trip where you have agreed a day rate as well.</p></div>
+            <div className="space-y-1"><label htmlFor="driverRatePerKm" className="text-xs font-medium">Driver payout per driven km (N$)</label><Input id="driverRatePerKm" name="driverRatePerKm" type="number" min="0" max="100" step="0.05" defaultValue={source?.prefill.driverRatePerKm || DRIVER_PAYOUT_PER_KM} /><p className="text-xs text-muted-foreground">Your standard rate. Paid on every kilometre driven: the trip, the run to fetch the customer and the run home.</p></div>
             <div className="space-y-1"><label htmlFor="accommodationNights" className="text-xs font-medium">Driver accommodation nights</label><Input id="accommodationNights" name="accommodationNights" type="number" min="0" step="1" value={accommodationNights} onChange={(event) => setAccommodationNights(event.target.value)} /></div>
             <div className="space-y-1"><label htmlFor="accommodationRate" className="text-xs font-medium">Accommodation per night (N$)</label><Input id="accommodationRate" name="accommodationRate" type="number" min="0" step="1" value={accommodationRate} onChange={(event) => setAccommodationRate(event.target.value)} /></div>
-            <div className="space-y-1"><label htmlFor="parkFees" className="text-xs font-medium">Park / permit fees (N$ total)</label><Input id="parkFees" name="parkFees" type="number" min="0" step="1" defaultValue={editing?.prefill.parkFees ?? "0"} /></div>
-            <div className="space-y-1"><label htmlFor="otherCosts" className="text-xs font-medium">Other supplier costs (N$ total)</label><Input id="otherCosts" name="otherCosts" type="number" min="0" step="1" defaultValue={editing?.prefill.otherCosts ?? "0"} /></div>
+            <div className="space-y-1"><label htmlFor="parkFees" className="text-xs font-medium">Park / permit fees (N$ total)</label><Input id="parkFees" name="parkFees" type="number" min="0" step="1" defaultValue={source?.prefill.parkFees ?? "0"} /></div>
+            <div className="space-y-1"><label htmlFor="otherCosts" className="text-xs font-medium">Other supplier costs (N$ total)</label><Input id="otherCosts" name="otherCosts" type="number" min="0" step="1" defaultValue={source?.prefill.otherCosts ?? "0"} /></div>
           </div>
         </div>
-        <div className="space-y-1 rounded-lg border p-3"><label htmlFor="customerPrice" className="text-sm font-medium">Your price to the customer (N$)</label><Input id="customerPrice" name="customerPrice" type="number" min="0" step="50" placeholder="Leave blank to use the suggested price" /><p className="text-xs text-muted-foreground">The system suggests a price from the costs and your target margin. Type your own to quote that instead; the margin it earns is shown before you save.</p>{editing?.prefill.currentPrice != null && <p className="text-xs font-medium">The quote is at {formatNad(editing.prefill.currentPrice.toFixed(2))} now{editing.prefill.priceWasTyped ? ", a price you typed" : ""}. Leave this blank to see what the changed trip should cost, or type the price you want to keep.</p>}</div>
+        <div className="space-y-1 rounded-lg border p-3"><label htmlFor="customerPrice" className="text-sm font-medium">Your price to the customer (N$)</label><Input id="customerPrice" name="customerPrice" type="number" min="0" step="50" placeholder="Leave blank to use the suggested price" /><p className="text-xs text-muted-foreground">The system suggests a price from the costs and your target margin. Type your own to quote that instead; the margin it earns is shown before you save.</p>{source?.prefill.currentPrice != null && <p className="text-xs font-medium">{source.mode === "copy" ? `Quote ${source.quoteNumber} is at` : "The quote is at"} {formatNad(source.prefill.currentPrice.toFixed(2))} now{source.prefill.priceWasTyped ? ", a price you typed" : ""}. Leave this blank to see what the changed trip should cost, or type the price you want to keep.</p>}</div>
         <Button type="submit" disabled={pending || stops.some((stop) => !stop) || !vehicles.some((vehicle) => vehicle.id === vehicleClassId && (vehicle.hasProfile || /suv|4x4|quantum|land ?cruiser|car|sedan/i.test(vehicle.name)))}>{pending ? "Calculating verified route…" : "Calculate charter cost and price"}</Button>
       </form>
 

@@ -36,7 +36,10 @@ export default async function CharterQuotePage({
 }) {
   const query = await searchParams;
   // Opened from a saved quote, to change it.
-  const editId = typeof query.edit === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.edit) ? query.edit : null;
+  // ...or to start a separate quote from it, leaving the original alone.
+  const isCopy = typeof query.copy === "string";
+  const sourceId = isCopy ? query.copy : query.edit;
+  const editId = typeof sourceId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceId) ? sourceId : null;
   let editing: CharterEditing | undefined;
   let editProblem = "";
   if (editId) {
@@ -57,9 +60,10 @@ export default async function CharterQuotePage({
           : [];
         const prefill = latest ? readEditableCharter(latest.snapshot) : null;
         if (!quote) editProblem = "That quote could not be found. It may have been removed.";
-        else if (quote.status !== "draft" && quote.status !== "sent") editProblem = `Quote ${quote.quoteNumber} is ${quote.status}, so it can no longer be changed.`;
-        else if (!prefill) editProblem = `Quote ${quote.quoteNumber} was saved in an older form that cannot be reopened. Build it again below; its price can still be changed on its own page.`;
+        else if (!isCopy && quote.status !== "draft" && quote.status !== "sent") editProblem = `Quote ${quote.quoteNumber} is ${quote.status}, so it can no longer be changed.`;
+        else if (!prefill) editProblem = `Quote ${quote.quoteNumber} was saved in an older form that cannot be reopened. Build it again below${isCopy ? "" : "; its price can still be changed on its own page"}.`;
         else editing = {
+          mode: isCopy ? "copy" : "edit",
           id: quote.id,
           quoteNumber: quote.quoteNumber,
           wasSent: quote.status === "sent",
@@ -115,9 +119,9 @@ export default async function CharterQuotePage({
           </div>
         )}
         {editProblem && <div role="alert" className="rounded-lg border border-amber-400/50 bg-amber-50 p-4 text-sm text-amber-950">{editProblem}</div>}
-        {editing && <Link href={`/admin/quotes/charter/drafts/${editing.id}`} className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-4">Back to {editing.quoteNumber} without changing it</Link>}
+        {editing && <Link href={`/admin/quotes/charter/drafts/${editing.id}`} className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-4">Back to {editing.quoteNumber}{editing.mode === "edit" ? " without changing it" : ""}</Link>}
         {!editing && <CharterAiConversationIntake initialConversation={email ? asConversation(email) : ""} />}
-        <CharterQuotePlanner key={editing?.id ?? "new"} editing={editing} accounts={accounts} vehicles={vehicles} defaultAccommodationRate={pricing.constants.overnightAllowance} />
+        <CharterQuotePlanner key={editing ? `${editing.mode}-${editing.id}` : "new"} editing={editing} accounts={accounts} vehicles={vehicles} defaultAccommodationRate={pricing.constants.overnightAllowance} />
       </div>
     </AdminShell>
   );

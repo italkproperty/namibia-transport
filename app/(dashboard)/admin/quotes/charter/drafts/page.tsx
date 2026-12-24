@@ -65,7 +65,7 @@ export default async function CharterQuoteDraftsPage() {
 
         {quotes.length > 0 && (
           <div className="overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full min-w-[52rem] text-sm">
+            <table className="w-full min-w-[58rem] text-sm">
               <thead><tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Quote</th><th className="p-3 font-medium">Created</th><th className="p-3 font-medium">Customer</th><th className="p-3 font-medium">Itinerary</th><th className="p-3 text-right font-medium">Total</th><th className="p-3 font-medium">Status</th><th className="p-3 text-right font-medium">Version</th><th className="p-3"><span className="sr-only">Change</span></th>
               </tr></thead>
@@ -81,7 +81,7 @@ export default async function CharterQuoteDraftsPage() {
                     <td className="p-3 text-right font-semibold tabular-nums">{formatNad(quote.total)}</td>
                     <td className="p-3"><span className="rounded-full border px-2 py-1 text-xs capitalize">{quote.status}</span></td>
                     <td className="p-3 text-right tabular-nums">{quote.currentVersion}</td>
-                    <td className="p-3 text-right">{(quote.status === "draft" || quote.status === "sent") && <Link href={`/admin/quotes/charter?edit=${quote.id}`} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Edit</Link>}</td>
+                    <td className="p-3 text-right whitespace-nowrap">{(quote.status === "draft" || quote.status === "sent") && <Link href={`/admin/quotes/charter?edit=${quote.id}`} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Edit</Link>} <Link href={`/admin/quotes/charter?copy=${quote.id}`} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Copy</Link></td>
                   </tr>;
                 })}
               </tbody>

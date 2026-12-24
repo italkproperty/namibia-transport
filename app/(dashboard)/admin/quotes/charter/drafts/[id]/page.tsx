@@ -309,13 +309,23 @@ export default async function CharterQuoteDraftDetailPage({
           {snapshot?.changeReason && <p className="mt-4 text-sm"><span className="text-muted-foreground">Internal note:</span> {snapshot.changeReason}</p>}
         </section>
 
-        {(quote.status === "draft" || quote.status === "sent") && !paidPayment && (
-          <section className="rounded-xl border bg-card p-4">
-            <h2 className="font-semibold">Change this quote</h2>
-            <p className="mt-1 text-sm text-muted-foreground">The customer wants a different vehicle, another stop or different days? Open the quote in the planner with everything filled in, change it and save. It keeps this quote number.</p>
-            <Link href={`/admin/quotes/charter?edit=${quote.id}`} className="mt-3 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Edit vehicle, stops or costs</Link>
-          </section>
-        )}
+        <section className="rounded-xl border bg-card p-4">
+          <h2 className="font-semibold">Change this quote</h2>
+          {(quote.status === "draft" || quote.status === "sent") && !paidPayment ? (
+            <>
+              <p className="mt-1 text-sm text-muted-foreground">The customer wants a different vehicle, another stop or different days? <strong>Edit</strong> changes this quote and keeps its number. <strong>Copy</strong> starts a separate quote with the same trip filled in and leaves this one as it is, so the customer can still choose either.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={`/admin/quotes/charter?edit=${quote.id}`} className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Edit vehicle, stops or costs</Link>
+                <Link href={`/admin/quotes/charter?copy=${quote.id}`} className="inline-flex rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted">Copy as a new quote</Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-muted-foreground">This quote can no longer be changed. You can still start a separate quote with the same trip filled in.</p>
+              <Link href={`/admin/quotes/charter?copy=${quote.id}`} className="mt-3 inline-flex rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted">Copy as a new quote</Link>
+            </>
+          )}
+        </section>
 
         {economics && (quote.status === "draft" || quote.status === "sent") && !paidPayment && (
           <ReviseCharterPriceForm
