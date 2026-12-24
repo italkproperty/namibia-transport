@@ -497,10 +497,10 @@ makes the script's three calls directly (`/web/configuration/intent/`,
 from PayToday's own WooCommerce plugin v1.1.3, and is used only when the script cannot be
 loaded. `tests/paytoday-rest.test.ts` holds our half. **Confirmed live at 07:39 UTC on
 24 December:** the log shows the fallback taken with no error after it, and the operator saw
-PayToday's card page open from a real quote. **Not yet confirmed:** a paid status read back
-through the direct lookup. Its exact shape is undocumented; an unrecognised one reads as
-pending, never paid, so the worst case is a paid booking the operator marks by hand. Check
-the first card payment in Admin → Bookings.
+PayToday's card page open from a real quote. **Confirmed end to end at 13:05 UTC the same day:** a
+traveller paid by card, the direct lookup read it back as paid, invoice `NT-INV-2026-0003`
+was issued and the operator alert was emailed. An expired intent answers `410` with
+`{"status":"expired"}`, which is logged and leaves the booking unpaid, as it should.
 
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
