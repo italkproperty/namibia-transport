@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingAssurance } from "@/components/marketing/booking-assurance";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,7 +40,6 @@ import { TIME_SLOTS, type TripParams } from "@/lib/booking/trip-params";
 import { namibianToday } from "@/lib/booking/time";
 import type { RouteView } from "@/lib/maps";
 import { gateCheck } from "@/lib/parks/gates";
-import { PAYMENT_POLICY } from "@/lib/booking/payment-policy";
 
 type Props = {
   trip: TripParams;
@@ -661,10 +661,10 @@ export function BookingDetailsForm({
           {isPending ? "Confirming…" : "Confirm booking"}
         </Button>
 
-        <p className="text-muted-foreground text-center text-xs">
-          No card details here — your fare and how to pay are on the next
-          screen. {PAYMENT_POLICY.short}
-        </p>
+        {/* The promise that reverses the risk, at the moment of commitment.
+            It was on the home page and absent here, where it is needed. The
+            line it replaces repeated the page's opening sentence. */}
+        <BookingAssurance />
       </form>
     </Form>
   );

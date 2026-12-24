@@ -166,6 +166,29 @@ export default async function BookingConfirmationPage({ params }: PageProps) {
             </p>
           </div>
 
+          {/* A green tick and "Booking received" read as finished, and the way
+              to pay sat a full phone screen below the trip summary. A
+              traveller who closes the tab here has a held fare and no
+              vehicle. So the one remaining step is said first, in the
+              policy's own words, and it only scrolls: nothing about how
+              payment is taken changes. */}
+          {!isPaid && (canPayNow || bank) && (
+            <a
+              href="#pay"
+              className="focus-ring border-brand bg-brand-subtle/60 hover:bg-brand-subtle mt-4 flex items-center justify-between gap-3 rounded-xl border p-4"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">One step left</span>
+                <span className="text-muted-foreground block text-sm leading-snug">
+                  {PAYMENT_POLICY.short}
+                </span>
+              </span>
+              <span className="bg-brand text-brand-foreground shrink-0 rounded-md px-3 py-2 text-sm font-medium">
+                Pay now
+              </span>
+            </a>
+          )}
+
           {/* The reference is the one thing they need to keep. */}
           <div className="bg-card mt-4 rounded-xl border p-5">
             <p className="text-muted-foreground text-xs font-medium">
@@ -295,7 +318,7 @@ export default async function BookingConfirmationPage({ params }: PageProps) {
               </div>
             </div>
           ) : (
-            <div className="border-warning/30 bg-warning-subtle/50 mt-4 flex gap-3 rounded-xl border p-4">
+            <div id="pay" className="border-warning/30 bg-warning-subtle/50 mt-4 flex scroll-mt-20 gap-3 rounded-xl border p-4">
               <AlertTriangleIcon
                 className="text-warning mt-0.5 size-5 shrink-0"
                 strokeWidth={1.75}

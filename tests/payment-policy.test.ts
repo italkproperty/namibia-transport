@@ -74,7 +74,10 @@ for (const surface of SURFACES) {
   const text = readFileSync(surface, "utf8");
   check(
     `${surface.split("/").pop()} imports PAYMENT_POLICY`,
-    /payment-policy/.test(text),
+    // Or it says nothing itself and renders BookingAssurance, which is on
+    // this list and reads the policy. The booking form does that since its
+    // own closing sentence was replaced by the shared reassurance block.
+    /payment-policy/.test(text) || /<BookingAssurance\b/.test(text),
   );
 }
 

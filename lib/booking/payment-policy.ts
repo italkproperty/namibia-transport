@@ -80,7 +80,11 @@ export const PAYMENT_POLICY = {
    * saying at the CTA — it is the friction-remover that "nothing charged
    * today" used to be, without implying the trip is secured.
    */
-  noCardOnSite: "No card details on this page — we send you a payment link.",
+  // "we send you a payment link" was written before card payment went live
+  // on the booking page, and sat above a form whose last line said how to
+  // pay is "on the next screen". The next screen is true in every state: it
+  // takes the card, shows the bank details, or says a link is coming.
+  noCardOnSite: "No card details on this page — how to pay is on the next screen.",
 
   /** For the booking confirmation, where payment can be taken right now. */
   awaitingPaymentOnline:
@@ -100,8 +104,8 @@ export const PAYMENT_POLICY = {
 
   /** The FAQ answer, which is where a considered traveller looks. */
   faqAnswer:
-    "You book without entering any card details, and we send you a payment link " +
-    "on WhatsApp. Paying is what confirms your vehicle — until then the booking is " +
+    "You book without entering any card details, and your booking page shows " +
+    "how to pay straight afterwards. Paying is what confirms your vehicle — until then the booking is " +
     "provisional, because an unpaid hold does not reserve a driver. Your fare is " +
     `fixed at the quoted amount from the moment you book and stays good for ${QUOTE_VALID_DAYS} days ` +
     "or until your travel date, whichever comes first.",
