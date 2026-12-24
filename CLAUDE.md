@@ -513,7 +513,9 @@ at the old price (that guard now also covers the price-only change). `tests/char
 `?copy=<id>` opens the same filled-in planner but saves a separate new quote and leaves
 the original untouched, for a client who may still want the first one; it works on a paid quote too.
 The prefilled screen was checked in a browser; calculate-then-save was not, because pricing
-needs Mapbox and this container has no token. The save itself is tested against real rows.
+needs Mapbox and this container has no token. The save itself is tested against real rows. The operator confirmed on 24 December
+that a copy, changed and saved on the live site, appeared as a new quote beside the old one. An
+edit saved back onto a sent quote has not been confirmed live.
 
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
