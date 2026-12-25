@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
+import { after } from "next/server";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { getDb, isDatabaseConfigured } from "@/db";
@@ -19,6 +20,7 @@ import { isMissingSchema, isUniqueViolation } from "@/lib/db-error";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { getMessenger, invoiceHtml, invoiceSubject, invoiceText } from "@/lib/messaging";
 import { SITE } from "@/lib/site";
+import { pushNewInvoiceToXero } from "@/lib/xero/sync";
 
 import { invoiceLine, invoiceTotals, type InvoiceLine } from "./model";
 
@@ -104,6 +106,20 @@ async function insertInvoice(draft: Draft): Promise<Invoice> {
   return row;
 }
 
+/**
+ * Tell the books, once the traveller has their answer. `after` runs this when
+ * the response has gone, so Xero being slow costs the person who has just
+ * paid nothing. Outside a request (a script, a test) there is no response to
+ * wait for and nothing is sent: the Xero page lists whatever is missing.
+ */
+function sendToXeroAfterResponse(invoice: Invoice): void {
+  try {
+    after(() => pushNewInvoiceToXero(invoice));
+  } catch {
+    // Not in a request. The invoice shows as waiting on /admin/xero.
+  }
+}
+
 /** Best effort, after the row exists. A bounced email never un-issues an invoice. */
 async function emailInvoice(invoice: Invoice, summary: string): Promise<void> {
   if (!invoice.customerEmail) return;
@@ -144,6 +160,7 @@ async function issue(
     const invoice = await insertInvoice(draft);
     await emailInvoice(invoice, draft.summary);
     console.info(`[invoices] issued ${invoice.invoiceNumber} for ${context}`);
+    sendToXeroAfterResponse(invoice);
     return { ok: true, invoice, created: true };
   } catch (error) {
     if (isUniqueViolation(error)) {

@@ -640,3 +640,40 @@ CREATE TABLE IF NOT EXISTS "business_accounts" (
 
 CREATE UNIQUE INDEX IF NOT EXISTS "business_accounts_name_key" ON "business_accounts" (lower("name"));
 
+
+
+/* ---------------------------------------------------------------------------
+ * 25 December 2026 — the link to Xero.
+ *
+ * Every invoice the site issues is posted to Xero as a paid sales invoice.
+ * Without these two tables /admin/xero says so and nothing else changes:
+ * invoices are still issued exactly as before.
+ * ------------------------------------------------------------------------- */
+
+CREATE TABLE IF NOT EXISTS "xero_connection" (
+  "id" smallint PRIMARY KEY DEFAULT 1,
+  "tenant_id" text,
+  "tenant_name" text,
+  "tenants" jsonb NOT NULL DEFAULT '[]'::jsonb,
+  "access_token" text NOT NULL,
+  "refresh_token" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "sales_account_code" text,
+  "card_account_id" text,
+  "bank_account_id" text,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "xero_connection_single_row" CHECK ("id" = 1)
+);
+
+CREATE TABLE IF NOT EXISTS "xero_invoice_sync" (
+  "invoice_id" uuid PRIMARY KEY REFERENCES "invoices" ("id") ON DELETE CASCADE,
+  "xero_invoice_id" text,
+  "payment_recorded" boolean NOT NULL DEFAULT false,
+  "skipped" boolean NOT NULL DEFAULT false,
+  "error" text,
+  "attempts" integer NOT NULL DEFAULT 0,
+  "synced_at" timestamptz,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_at" timestamptz NOT NULL DEFAULT now()
+);

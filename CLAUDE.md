@@ -517,6 +517,22 @@ needs Mapbox and this container has no token. The save itself is tested against 
 that a copy, changed and saved on the live site, appeared as a new quote beside the old one. An
 edit saved back onto a sent quote has not been confirmed live.
 
+**The link to Xero, 25 December 2026.** Every invoice the site issues is posted to Xero as
+a paid sales invoice carrying the same number (`lib/xero/`): asked for by number first, then
+created, then paid into the account chosen for card or for bank transfer, so a retry never
+doubles either. It runs after the response has gone (`after()` in `lib/invoices/issue.ts`)
+and can never fail or delay a payment; the site tells Xero, never the reverse. `/admin/xero`
+connects (OAuth, `XERO_CLIENT_ID` / `XERO_CLIENT_SECRET`, tokens stored encrypted), picks the
+organisation and accounts, lists what is not in Xero yet and lets an operator send it or
+leave it out. State lives in `xero_connection` and `xero_invoice_sync`, never as columns on
+`invoices`. Needs the Xero block at the bottom of `db/manual/RUN-ME.sql`.
+`tests/xero.test.ts` proves our half against a stand-in. **Not yet run against Xero itself:**
+the endpoints and field names are from Xero's published OpenAPI description, but the scope
+names and token lifetimes could not be checked against its developer pages (unreachable from
+the build container), so `XERO_SCOPES` can override the scopes without a code change. The
+first live connect and the first posted invoice are the real test. The Xero organisation had
+no bank account when this was built, and a payment needs one.
+
 **Next.** `docs/platform-plan.md` holds the audit of 23 November 2026 and the phased plan:
 phase 1 (the empty run to the pickup, the node/catalogue split, the resolver, a green test
 gate) is done; phase 2 (the verified `places` table, `/admin/places`, lodges priced to the

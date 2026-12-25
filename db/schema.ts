@@ -1059,6 +1059,50 @@ export const invoices = pgTable(
   ],
 );
 
+/**
+ * The link to the Xero organisation the books are kept in. One row.
+ *
+ * Tokens are stored encrypted (lib/xero/crypto.ts): the refresh token is a
+ * standing key to the company's accounts and this repository is public.
+ */
+export const xeroConnection = pgTable("xero_connection", {
+  /** Always 1. There is one set of books. */
+  id: smallint("id").primaryKey().default(1),
+  tenantId: text("tenant_id"),
+  tenantName: text("tenant_name"),
+  /** Every organisation the approval covered, when it covered more than one. */
+  tenants: jsonb("tenants").notNull().default(sql`'[]'::jsonb`),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Where income is recorded, e.g. "200". */
+  salesAccountCode: text("sales_account_code"),
+  /** The Xero account a card payment lands in, and a bank transfer. */
+  cardAccountId: text("card_account_id"),
+  bankAccountId: text("bank_account_id"),
+  ...timestamps,
+});
+
+/**
+ * What became of each invoice in Xero. Kept beside `invoices`, never as
+ * columns on it: a column the live database does not have yet would break
+ * every invoice read, and invoices are on the money path.
+ */
+export const xeroInvoiceSync = pgTable("xero_invoice_sync", {
+  invoiceId: uuid("invoice_id")
+    .primaryKey()
+    .references(() => invoices.id, { onDelete: "cascade" }),
+  xeroInvoiceId: text("xero_invoice_id"),
+  paymentRecorded: boolean("payment_recorded").notNull().default(false),
+  /** Left out on purpose: a test payment, or one already entered by hand. */
+  skipped: boolean("skipped").notNull().default(false),
+  /** The last thing Xero refused, in words an operator can act on. */
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(0),
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  ...timestamps,
+});
+
 /* -------------------------------------------------------------------------- */
 /* Inferred types                                                              */
 /* -------------------------------------------------------------------------- */

@@ -27,6 +27,7 @@ const TABS = [
   { href: "/admin/enquiries", label: "Company leads", secondary: true },
   { href: "/admin/reviews", label: "Reviews", secondary: true },
   { href: "/admin/paytoday", label: "PayToday", secondary: true },
+  { href: "/admin/xero", label: "Xero", secondary: true },
 ] as const;
 
 /**
